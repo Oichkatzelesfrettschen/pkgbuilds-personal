@@ -189,6 +189,24 @@ MemAvailable above the swap in use); re-create the file at 64G with
 `ensure-fast-swapfile` size (48G) and its documentation change with that
 window, not before.
 
+## Decision (owner, 2026-11-25 and 2026-11-29)
+
+- **Grow p5 by exactly 16 GiB**, to end sector 3,818,913,791 (S2 narrowed). The remaining
+  ~42 GiB of the tail stays unallocated as Samsung Magician over-provisioning.
+- **Recreate the 980 swapfile at 64 GiB.** The QLC `/swapfile` (16 GiB, priority 10) stays
+  as spill capacity. The owner's answer of 2026-11-29 reverses the retirement S2 proposed:
+  the 980 takes swap writes first and the QLC takes spill only. Total swap is 80 GiB.
+- **Caches move to a persistent `/srv/fasttmp/cache`**, since /tmp is wiped at boot.
+  These are the paru clone dir, makepkg SRCDEST (owned by eirikr-makepkg-source-cache),
+  ccache at max_size 12G, uv, the cargo registry and pip.
+- **The window procedure** is in the session's maintenance runbook:
+  - persistent device names (by-id and PARTUUID);
+  - `sfdisk -N 5`, then `partx -u`, then a gate on the kernel's sector count before `resize2fs`;
+  - stop the swap unit, trash the old file, and restart `custom-fast-swapfile.service`, which is a oneshot with RemainAfterExit.
+- **Kernel-level VRAM swap is out of this layout.** Two independent reviews of a vramfs
+  loop tier found that it places a FUSE daemon, the OpenCL runtime and the GPU driver in
+  the reclaim path, and that a GPU reset loses every page on it.
+
 ## Cache and build-tree homes
 
 | Home | Device | Free | Write endurance position | Fit |

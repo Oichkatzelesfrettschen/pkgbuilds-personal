@@ -163,12 +163,15 @@ values only a load window can decide into measurement plans.
 
 ### Swap tiers
 
-- Value: 48 GiB swapfile on the 980 PRO partition at priority 50 with
+- Value: 64 GiB swapfile on the 980 PRO partition at priority 50 with
   `discard`; 16 GiB `/swapfile` on the P3 root at priority 10 (operator-owned,
-  `/etc/fstab`). Total 64 GiB, 1.02 times RAM.
-- Justification: a swap slot survives a read fault while total swap is under half
-  full, so the fast device must fill first (`mm/memory.c`,
-  `should_try_to_free_swap`). The 980 PRO (TLC, DRAM, PCIe 4.0) outruns the
+  `/etc/fstab`), kept as spill capacity (owner, 2026-11-29). Total 80 GiB,
+  1.27 times RAM. The measured-state table above records the 48 GiB layout of
+  its capture date.
+- Justification: a slot is allocated on the highest-priority area with free
+  slots, and on v7.3 a disk slot is freed after swap-in only on an exclusive
+  write fault, an mlocked page or a cgroup whose swap is full (`mm/memory.c`,
+  `should_try_to_free_swap`), so the fast device must fill first. The 980 PRO (TLC, DRAM, PCIe 4.0) outruns the
   DRAM-less QLC P3 under small random I/O. The fast partition is 128 GiB with 25.3 GB
   free; the swapfile is preallocated by `fallocate`, so its 48 GiB is already
   counted in that free figure and cannot compete with /tmp for space later.
