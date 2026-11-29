@@ -5,7 +5,7 @@ used primarily for heavy software compilation and local/agentic LLM tooling. It
 ships only the deltas that are genuinely *not* already provided by
 `cachyos-settings` and the Arch sysctl defaults, plus a three-tier swap layout:
 zswap (a compressed cache in RAM) in front of a 64 GiB swapfile on the Samsung
-980 PRO and a low-priority swapfile on the QLC root disk, per-workload memory and
+980 PRO and a low-priority spill swapfile on the MX500 data disk, per-workload memory and
 swap budgets, and a systemd-oomd swap backstop near exhaustion. It also bounds heavy interactive workloads, retains two
 Pacman package versions, and caps private Docker builder cache at 20 GiB while
 retaining 10 GiB for incremental rebuilds. The `storage-inventory` command
@@ -55,7 +55,7 @@ AMD Ryzen 5 5600X3D (6c/12t), 62.7 GiB of RAM (4 x 16 GiB, two kits, 3200 MT/s),
 Crucial P3 (QLC, DRAM-less, PCIe 3.0), fast partition on a Samsung 980 PRO (TLC
 with DRAM, PCIe 4.0), kernel 7.3.x-cachyos, systemd 262. zswap (zstd, pool 25%
 of RAM) caches compressed pages in front of the 980 PRO swapfile (priority 50)
-and the root-disk swapfile (priority 10). zram is disabled. The pool limit is a
+and the MX500 spill swapfile (priority 10). zram is disabled. The pool limit is a
 fraction of RAM, so it scales across a RAM change.
 `SYSTEM.md` records the measured hardware and, per value, the justification and falsifier. `docs/SWAP_POLICY_RESEARCH.md` carries the measurements, sources, and
 falsification tests behind this layout.
@@ -66,7 +66,7 @@ falsification tests behind this layout.
 |------|----------|----------|
 | VM reclaim and allocation reserve | **swappiness 150, VFS pressure 100, 256 MiB minimum free** | Reclaim prefers anonymous pages, which land compressed in the zswap pool, over compiler and source page cache. Upstream VFS pressure prevents inode and dentry slab from outrunning page-cache reclaim during full-tree scans. Wider watermarks and proactive compaction preserve contiguous kernel allocations for the display path. |
 | Compressed tier | **zswap, zstd, pool 25% of RAM; zram disabled** | zram at priority 100 keeps whichever pages reached it first: with a 7.8 GiB zram full of desktop pages (kwin, krfb, portal), an Android build's hot heap swapped to the QLC disk at 50k major faults per second with the disk at 100% utilization. zswap's shrinker writes its coldest entries to disk and keeps recent pages compressed in RAM. Both changes are boot-only, so zram and zswap are never live together. |
-| Disk tiers | **64 GiB on the 980 PRO** (prio 50), **16 GiB on the root disk** (prio 10, `/etc/fstab`), 80 GiB in total | Swap allocates a slot on the highest-priority area with free slots, and zswap writeback writes to that slot (`mm/zswap.c`). On v7.3 a slot on a disk swap area is freed after swap-in only on an exclusive write fault, an mlocked page or a cgroup whose swap is full (`should_try_to_free_swap` in `mm/memory.c`), so a read-hot page stays on the device it was first written to; the fast device must be the one that fills first. The QLC tier is emergency capacity: a clean m8 build left it unused (`the swap snapshot of 20260925 (private notes, not published)`). |
+| Disk tiers | **64 GiB on the 980 PRO** (prio 50), **16 GiB spill on the MX500** (prio 10, `srv-data-swapfile.swap`), 80 GiB in total | Swap allocates a slot on the highest-priority area with free slots, and zswap writeback writes to that slot (`mm/zswap.c`). On v7.3 a slot on a disk swap area is freed after swap-in only on an exclusive write fault, an mlocked page or a cgroup whose swap is full (`should_try_to_free_swap` in `mm/memory.c`), so a read-hot page stays on the device it was first written to; the fast device must be the one that fills first. The spill tier is emergency capacity, moved off the QLC root (32% worn) to the MX500 (0% of rated life used, SMART 2026-11-29); a clean m8 build left the former QLC tier unused (`the swap snapshot of 20260925 (private notes, not published)`). |
 | `systemd-oomd` swap guard | **90% backstop** | oomd kills only a cgroup holding more than 5% of total swap. With the Android build `omit`-exempt, a 40% limit logged 5,560 candidate lists in 23 minutes and killed nothing. Budgets on the workloads replace it. |
 | Bounded system builds | **`bounded-build.slice`: 75% memory.high, 40 GiB swap max** | A system batch build run with `-p Slice=bounded-build.slice -p ManagedOOMPreference=avoid` is throttled before it pushes the desktop below a quarter of RAM, and above 20 GiB of swap the kernel frees its disk slots on swap-in. |
 | Bounded interactive workloads | **50% high, 60% max, 12 GiB swap max** | `bounded-workload COMMAND...` launches a command in `bounded-workload.slice`, separating builds, VMs, debuggers, and analysis jobs from their terminal scope. The workload carries a higher kernel OOM preference than desktop applications, throttles at 50%, stops at 60%, and cannot consume more than 12 GiB of swap. |

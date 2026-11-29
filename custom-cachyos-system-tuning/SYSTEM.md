@@ -164,8 +164,9 @@ values only a load window can decide into measurement plans.
 ### Swap tiers
 
 - Value: 64 GiB swapfile on the 980 PRO partition at priority 50 with
-  `discard`; 16 GiB `/swapfile` on the P3 root at priority 10 (operator-owned,
-  `/etc/fstab`), kept as spill capacity (owner, 2026-11-29). Total 80 GiB,
+  `discard`; 16 GiB spill swapfile on the MX500 at `/srv/data/swapfile`,
+  priority 10, `discard=once` (srv-data-swapfile.swap), which replaces the QLC
+  root `/swapfile` (owner, 2026-11-29). Total 80 GiB,
   1.27 times RAM. The measured-state table above records the 48 GiB layout of
   its capture date.
 - Justification: a slot is allocated on the highest-priority area with free
@@ -473,7 +474,7 @@ plan). Every value is a live read of 2026-11-24.
 | zswap | accept_threshold_percent | 90 | default: cap never binds |
 | zswap | memory.zswap.writeback, memory.zswap.max per cgroup | 1, max | default; decision D5 for interactive cgroups |
 | Swap | 980 PRO swapfile, priority 50, discard | 48 GiB | here, `srv-fasttmp-swapfile.swap` |
-| Swap | QLC /swapfile, priority 10 | 16 GiB | elsewhere, operator `/etc/fstab`; discard gap, D1 |
+| Swap | MX500 /srv/data/swapfile, priority 10 | 16 GiB | this package, srv-data-swapfile.swap, discard=once; replaces the QLC /swapfile (2026-11-29) |
 | zram | device | none | here, `/etc/systemd/zram-generator.conf` shadows cachyos-settings |
 | THP | enabled | madvise | elsewhere, operator kernel command line over Kconfig always |
 | THP | defrag, khugepaged/max_ptes_none | defer+madvise, 409 | elsewhere, `thp.conf`, `thp-shrinker.conf` (cachyos-settings); M5 |

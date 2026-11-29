@@ -193,9 +193,14 @@ window, not before.
 
 - **Grow p5 by exactly 16 GiB**, to end sector 3,818,913,791 (S2 narrowed). The remaining
   ~42 GiB of the tail stays unallocated as Samsung Magician over-provisioning.
-- **Recreate the 980 swapfile at 64 GiB.** The QLC `/swapfile` (16 GiB, priority 10) stays
-  as spill capacity. The owner's answer of 2026-11-29 reverses the retirement S2 proposed:
-  the 980 takes swap writes first and the QLC takes spill only. Total swap is 80 GiB.
+- **Recreate the 980 swapfile at 64 GiB.** The 16 GiB spill tier moves from the QLC root to
+  `/srv/data/swapfile` on the MX500 (priority 10), and the QLC `/swapfile` retires with its
+  fstab line. Owner, 2026-11-29: "see if the SATA SSD has any appropriate flash swap with
+  better longevity and use that disk instead". SMART that day:
+  - MX500: Percent_Lifetime_Remain raw 0 (0% used), Ave_Block-Erase_Count 2, Total_LBAs_Written
+    2,563,820,888 (1.31 TB), 667 power-on hours, 469 GiB free;
+  - P3: Percentage Used 33%, 474 TB written.
+  The 980 takes the swap writes first and the MX500 takes spill only. Total swap is 80 GiB.
 - **Caches move to a persistent `/srv/fasttmp/cache`**, since /tmp is wiped at boot.
   These are the paru clone dir, makepkg SRCDEST (owned by eirikr-makepkg-source-cache),
   ccache at max_size 12G, uv, the cargo registry and pip.
