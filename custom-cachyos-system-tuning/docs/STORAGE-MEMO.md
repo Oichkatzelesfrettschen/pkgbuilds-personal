@@ -216,6 +216,7 @@ window, not before.
   - the MX500 spill file created (16 GiB, priority 10);
   - the QLC `/swapfile` swapped off, its fstab lines removed and the file trashed.
   The package's units adopt both files at install, since `ensure-fast-swapfile` keeps an existing swap area.
+  An interim `/etc/fstab` line keeps the MX500 file across a boot until this package is installed. Remove it at install, because the fstab generator's `srv-data-swapfile.swap` in /run shadows the packaged unit of the same name.
 - **Kernel-level VRAM swap is out of this layout.** Two independent reviews of a vramfs
   loop tier found that it places a FUSE daemon, the OpenCL runtime and the GPU driver in
   the reclaim path, and that a GPU reset loses every page on it.
