@@ -208,7 +208,14 @@ window, not before.
   - persistent device names (by-id and PARTUUID);
   - `sfdisk -N 5`, then `partx -u`, then a gate on the kernel's sector count before `resize2fs`;
   - stop the swap unit, trash the old file, and restart `custom-fast-swapfile.service`, which is a oneshot with RemainAfterExit;
-  - check the new file's size and swap signature, then start `srv-fasttmp-swapfile.swap`, because the oneshot only creates the file.
+  - check the new file's size and swap signature, then start `srv-fasttmp-swapfile.swap`, because the oneshot only creates the file;
+  - drain the old file with a direct `swapoff`. Measured 2026-11-29: `systemctl stop` on the swap unit hit systemd's 90 s default timeout after moving 13 of 21 GiB back to RAM, killed swapoff, and left the unit failed. The remaining 8 GiB took 120 s.
+- **Applied live 2026-11-29 23:11 UTC** without a reboot:
+  - p5 grown to 144 GiB (ext4 141 GiB);
+  - the 980 file recreated at 64 GiB (priority 50);
+  - the MX500 spill file created (16 GiB, priority 10);
+  - the QLC `/swapfile` swapped off, its fstab lines removed and the file trashed.
+  The package's units adopt both files at install, since `ensure-fast-swapfile` keeps an existing swap area.
 - **Kernel-level VRAM swap is out of this layout.** Two independent reviews of a vramfs
   loop tier found that it places a FUSE daemon, the OpenCL runtime and the GPU driver in
   the reclaim path, and that a GPU reset loses every page on it.
