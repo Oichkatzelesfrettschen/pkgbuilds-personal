@@ -202,7 +202,8 @@ window, not before.
 - **The window procedure** is in the session's maintenance runbook:
   - persistent device names (by-id and PARTUUID);
   - `sfdisk -N 5`, then `partx -u`, then a gate on the kernel's sector count before `resize2fs`;
-  - stop the swap unit, trash the old file, and restart `custom-fast-swapfile.service`, which is a oneshot with RemainAfterExit.
+  - stop the swap unit, trash the old file, and restart `custom-fast-swapfile.service`, which is a oneshot with RemainAfterExit;
+  - check the new file's size and swap signature, then start `srv-fasttmp-swapfile.swap`, because the oneshot only creates the file.
 - **Kernel-level VRAM swap is out of this layout.** Two independent reviews of a vramfs
   loop tier found that it places a FUSE daemon, the OpenCL runtime and the GPU driver in
   the reclaim path, and that a GPU reset loses every page on it.
