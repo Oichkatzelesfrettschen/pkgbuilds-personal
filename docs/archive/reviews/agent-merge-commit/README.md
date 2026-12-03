@@ -7,6 +7,11 @@ Pull request 7 in pkgbuilds-personal. Every reviewer read head `5851e605b`.
 `AGENTS.md` ("Landing") names the agent session as the party that merges, with a merge commit, once CI is green and
 the hosted Codex round is answered. Squash and rebase merges stay unused. The owner ruled so on 2026-12-03.
 
+The pull request also adds `.coderabbit.yaml`, a copy of the gororoba-quantum file with the section name changed to
+"Landing". It turns off every automatic CodeRabbit review, summary, status and chat reply, following the owner's
+standing rule that CodeRabbit runs only on request; CodeRabbit had posted automatic summaries on earlier pull requests
+here. The Advisor reviews this commit in its closing call.
+
 ## Reviewers
 
 - Local reviewers and red-teamers: none, by the owner's selection for this pull request.
