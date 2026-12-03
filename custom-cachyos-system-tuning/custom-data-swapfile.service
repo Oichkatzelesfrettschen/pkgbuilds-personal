@@ -1,0 +1,12 @@
+[Unit]
+Description=Create the Crucial MX500 spill swapfile when it is missing
+Documentation=file:///usr/share/doc/custom-cachyos-system-tuning/README.md
+DefaultDependencies=no
+RequiresMountsFor=/srv/data
+ConditionPathIsMountPoint=/srv/data
+Before=srv-data-swapfile.swap
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/custom-cachyos-system-tuning/ensure-fast-swapfile /srv/data/swapfile 16G swap-mx500

@@ -1,0 +1,19 @@
+# The spill tier: a 16 GiB swapfile on the Crucial MX500 (SATA TLC with DRAM)
+# at /srv/data, below the 980 PRO file (priority 50). A slot lands here only
+# when the 980 file has no free slot, so this tier takes overflow writes only.
+# It replaces /swapfile on the QLC root (owner, 2026-11-29): at the change the
+# MX500 read 0% of rated life used (SMART 202), average erase count 2 and
+# 1.31 TB written, against the P3's 33% used and 474 TB written.
+# discard=once trims the file's extents at swapon and leaves freed clusters
+# untrimmed, which keeps per-cluster TRIM commands off the SATA queue.
+# ConditionPathIsMountPoint lets swap.target complete when /srv/data is absent.
+[Unit]
+Description=Spill swapfile on the Crucial MX500 data disk
+Requires=custom-data-swapfile.service
+After=custom-data-swapfile.service
+ConditionPathIsMountPoint=/srv/data
+
+[Swap]
+What=/srv/data/swapfile
+Priority=10
+Options=discard=once

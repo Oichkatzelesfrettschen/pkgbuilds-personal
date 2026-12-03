@@ -104,6 +104,7 @@ _activate_fast_swap_tier() {
     # Start the 980 PRO swap tier; the oneshot creates the file on first use.
     systemctl daemon-reload >/dev/null 2>&1 || true
     systemctl start srv-fasttmp-swapfile.swap >/dev/null 2>&1 || true
+    systemctl start srv-data-swapfile.swap >/dev/null 2>&1 || true
 }
 
 post_install() {

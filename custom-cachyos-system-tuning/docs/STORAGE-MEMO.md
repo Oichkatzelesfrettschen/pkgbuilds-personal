@@ -189,6 +189,38 @@ MemAvailable above the swap in use); re-create the file at 64G with
 `ensure-fast-swapfile` size (48G) and its documentation change with that
 window, not before.
 
+## Decision (owner, 2026-11-25 and 2026-11-29)
+
+- **Grow p5 by exactly 16 GiB**, to end sector 3,818,913,791 (S2 narrowed). The remaining
+  ~42 GiB of the tail stays unallocated as Samsung Magician over-provisioning.
+- **Recreate the 980 swapfile at 64 GiB.** The 16 GiB spill tier moves from the QLC root to
+  `/srv/data/swapfile` on the MX500 (priority 10), and the QLC `/swapfile` retires with its
+  fstab line. Owner, 2026-11-29: "see if the SATA SSD has any appropriate flash swap with
+  better longevity and use that disk instead". SMART that day:
+  - MX500: Percent_Lifetime_Remain raw 0 (0% used), Ave_Block-Erase_Count 2, Total_LBAs_Written
+    2,563,820,888 (1.31 TB), 667 power-on hours, 469 GiB free;
+  - P3: Percentage Used 33%, 474 TB written.
+  The 980 takes the swap writes first and the MX500 takes spill only. Total swap is 80 GiB.
+- **Caches move to a persistent `/srv/fasttmp/cache`**, since /tmp is wiped at boot.
+  These are the paru clone dir, makepkg SRCDEST (owned by eirikr-makepkg-source-cache),
+  ccache at max_size 12G, uv, the cargo registry and pip.
+- **The window procedure** is in the session's maintenance runbook:
+  - persistent device names (by-id and PARTUUID);
+  - `sfdisk -N 5`, then `partx -u`, then a gate on the kernel's sector count before `resize2fs`;
+  - stop the swap unit, trash the old file, and restart `custom-fast-swapfile.service`, which is a oneshot with RemainAfterExit;
+  - check the new file's size and swap signature, then start `srv-fasttmp-swapfile.swap`, because the oneshot only creates the file;
+  - drain the old file with a direct `swapoff`. Measured 2026-11-29: `systemctl stop` on the swap unit hit systemd's 90 s default timeout after moving 13 of 21 GiB back to RAM, killed swapoff, and left the unit failed. The remaining 8 GiB took 120 s.
+- **Applied live 2026-11-29 23:11 UTC** without a reboot:
+  - p5 grown to 144 GiB (ext4 141 GiB);
+  - the 980 file recreated at 64 GiB (priority 50);
+  - the MX500 spill file created (16 GiB, priority 10);
+  - the QLC `/swapfile` swapped off, its fstab lines removed and the file trashed.
+  The package's units adopt both files at install, since `ensure-fast-swapfile` keeps an existing swap area.
+  An interim `/etc/fstab` line keeps the MX500 file across a boot until this package is installed. Remove it at install, because the fstab generator's `srv-data-swapfile.swap` in /run shadows the packaged unit of the same name.
+- **Kernel-level VRAM swap is out of this layout.** Two independent reviews of a vramfs
+  loop tier found that it places a FUSE daemon, the OpenCL runtime and the GPU driver in
+  the reclaim path, and that a GPU reset loses every page on it.
+
 ## Cache and build-tree homes
 
 | Home | Device | Free | Write endurance position | Fit |
