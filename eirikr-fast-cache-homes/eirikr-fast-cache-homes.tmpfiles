@@ -1,0 +1,6 @@
+# The cache root is a sticky directory like /tmp: any user may create an
+# entry and only its owner may remove it. Each user's own directory and links
+# come from the user-tmpfiles.d file through the user unit. makepkg-sources is
+# shared by whichever unprivileged user runs makepkg, as SRCDEST requires.
+d /srv/fasttmp/cache 1777 root root -
+d /srv/fasttmp/cache/makepkg-sources 1777 root root -

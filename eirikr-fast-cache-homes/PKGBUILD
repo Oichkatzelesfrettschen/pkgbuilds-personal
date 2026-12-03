@@ -1,0 +1,42 @@
+# Maintainer: Oichkatzelesfrettschen <151315375+Oichkatzelesfrettschen@users.noreply.github.com>
+
+pkgname=eirikr-fast-cache-homes
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Link build and package caches under the home to the fast SSD cache root"
+arch=('any')
+url='https://man.archlinux.org/man/tmpfiles.d.5'
+license=('GPL-3.0-only')
+depends=('custom-fast-temporary-directories' 'systemd' 'sh')
+checkdepends=('systemd')
+source=('eirikr-fast-cache-homes'
+        'eirikr-fast-cache-homes.tmpfiles'
+        'eirikr-fast-cache-homes.user-tmpfiles'
+        'eirikr-fast-cache-homes.service'
+        'test-cache-homes.sh'
+        'README.md')
+sha256sums=('8d983fa15ac2506967a6311e80c5d1361949654f8f0222b60f03e526646b0763'
+            'd14e4def873ab18c627327a508c1c78e4e21ff6d8d8be5475660d85b33fdb441'
+            '9de3f20b8377915cd9ea2e7177bb5a9235df9aea2199e54c163d82ff865fdf65'
+            'deab40908e3975b770a398d759a7b095a7124fc6b0ff672f880cbf08011afb13'
+            'ef39d0f3a193fef2c324c073ab0254bf9a2677dd7a5fe5f3a21f0d7135e99772'
+            '989d7795bfaa3c999bcf20a781617274147b8a076aadeaecca2d9f9399e5aa9b')
+
+check() {
+    sh "$srcdir/test-cache-homes.sh" "$srcdir"
+}
+
+package() {
+    install -Dm755 "$srcdir/eirikr-fast-cache-homes" "$pkgdir/usr/bin/eirikr-fast-cache-homes"
+    install -Dm644 "$srcdir/eirikr-fast-cache-homes.tmpfiles" \
+        "$pkgdir/usr/lib/tmpfiles.d/eirikr-fast-cache-homes.conf"
+    install -Dm644 "$srcdir/eirikr-fast-cache-homes.user-tmpfiles" \
+        "$pkgdir/usr/share/user-tmpfiles.d/eirikr-fast-cache-homes.conf"
+    install -Dm644 "$srcdir/eirikr-fast-cache-homes.service" \
+        "$pkgdir/usr/lib/systemd/user/eirikr-fast-cache-homes.service"
+    # Enabled for every user, as systemctl --global enable would do.
+    install -d "$pkgdir/usr/lib/systemd/user/default.target.wants"
+    ln -s ../eirikr-fast-cache-homes.service \
+        "$pkgdir/usr/lib/systemd/user/default.target.wants/eirikr-fast-cache-homes.service"
+    install -Dm644 "$srcdir/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

@@ -1,0 +1,78 @@
+#!/bin/sh
+# eirikr-fast-cache-homes: the one table of tool caches that live under the
+# fast cache root, and the three views of it the package and the move use.
+#   tmpfiles  print the user-tmpfiles.d lines: a d line per target and an L
+#             line linking the home path to it
+#   pairs     print SRC<TAB>DST<TAB>MODE for each cache still held as a real
+#             directory under the home (MODE link), and the old makepkg source
+#             cache while it holds entries this user owns (MODE entries)
+#   check     exit 1 unless each home path is a symlink to its target
+# FAST_CACHE_ROOT and FAST_CACHE_OLD_SRCDEST replace the two roots in tests.
+set -eu
+
+root=${FAST_CACHE_ROOT:-/srv/fasttmp/cache}
+old_srcdest=${FAST_CACHE_OLD_SRCDEST:-/var/cache/makepkg/sources}
+
+# NAME PATH-UNDER-HOME, one row per cache. The uv cache is absent: uv
+# hardlinks cache files into each virtual environment, and a cache on another
+# filesystem turns every later install into a full copy on the home
+# filesystem.
+table() {
+    cat <<'EOF'
+paru .cache/paru
+ccache .cache/ccache
+pip .cache/pip
+cargo-registry .cargo/registry
+EOF
+}
+
+usage() {
+    echo "usage: eirikr-fast-cache-homes tmpfiles|pairs|check" >&2
+    exit 2
+}
+[ "$#" -eq 1 ] || usage
+rows=$(table)
+
+case $1 in
+tmpfiles)
+    printf 'd %s/%%u 0700 - - -\n' "$root"
+    while read -r name path; do
+        printf 'd %s/%%u/%s 0700 - - -\n' "$root" "$name"
+        printf 'L %%h/%s - - - - %s/%%u/%s\n' "$path" "$root" "$name"
+    done <<EOF
+$rows
+EOF
+    ;;
+pairs)
+    user=$(id -un)
+    while read -r name path; do
+        src=$HOME/$path
+        if [ -d "$src" ] && [ ! -L "$src" ]; then
+            printf '%s\t%s\t%s\n' "$src" "$root/$user/$name" link
+        fi
+    done <<EOF
+$rows
+EOF
+    if [ -d "$old_srcdest" ] &&
+        [ -n "$(find "$old_srcdest" -mindepth 1 -maxdepth 1 -user "$user" -print 2>/dev/null | head -n 1)" ]; then
+        printf '%s\t%s\t%s\n' "$old_srcdest" "$root/makepkg-sources" entries
+    fi
+    ;;
+check)
+    user=$(id -un)
+    bad=0
+    while read -r name path; do
+        src=$HOME/$path
+        dst=$root/$user/$name
+        if [ -L "$src" ] && [ "$(readlink "$src")" = "$dst" ]; then
+            continue
+        fi
+        printf 'not linked: %s (target %s)\n' "$src" "$dst" >&2
+        bad=1
+    done <<EOF
+$rows
+EOF
+    exit "$bad"
+    ;;
+*) usage ;;
+esac

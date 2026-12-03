@@ -1,0 +1,25 @@
+pkgbase = eirikr-fast-cache-homes
+	pkgdesc = Link build and package caches under the home to the fast SSD cache root
+	pkgver = 1.0.0
+	pkgrel = 1
+	url = https://man.archlinux.org/man/tmpfiles.d.5
+	arch = any
+	license = GPL-3.0-only
+	checkdepends = systemd
+	depends = custom-fast-temporary-directories
+	depends = systemd
+	depends = sh
+	source = eirikr-fast-cache-homes
+	source = eirikr-fast-cache-homes.tmpfiles
+	source = eirikr-fast-cache-homes.user-tmpfiles
+	source = eirikr-fast-cache-homes.service
+	source = test-cache-homes.sh
+	source = README.md
+	sha256sums = 8d983fa15ac2506967a6311e80c5d1361949654f8f0222b60f03e526646b0763
+	sha256sums = d14e4def873ab18c627327a508c1c78e4e21ff6d8d8be5475660d85b33fdb441
+	sha256sums = 9de3f20b8377915cd9ea2e7177bb5a9235df9aea2199e54c163d82ff865fdf65
+	sha256sums = deab40908e3975b770a398d759a7b095a7124fc6b0ff672f880cbf08011afb13
+	sha256sums = ef39d0f3a193fef2c324c073ab0254bf9a2677dd7a5fe5f3a21f0d7135e99772
+	sha256sums = 989d7795bfaa3c999bcf20a781617274147b8a076aadeaecca2d9f9399e5aa9b
+
+pkgname = eirikr-fast-cache-homes
