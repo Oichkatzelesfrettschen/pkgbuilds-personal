@@ -1,6 +1,6 @@
 # Review record: agents land pull requests with a merge commit
 
-Pull request 7 in pkgbuilds-personal. Every reviewer read head `5851e605b`.
+Pull request 7 in pkgbuilds-personal. The Advisor's first call read head `5851e605b`; its closing call read `c7f5a7e3d`.
 
 ## Change
 
@@ -10,7 +10,7 @@ the hosted Codex round is answered. Squash and rebase merges stay unused. The ow
 The pull request also adds `.coderabbit.yaml`, a copy of the gororoba-quantum file with the section name changed to
 "Landing". It turns off every automatic CodeRabbit review, summary, status and chat reply, following the owner's
 standing rule that CodeRabbit runs only on request; CodeRabbit had posted automatic summaries on earlier pull requests
-here. The Advisor reviews this commit in its closing call.
+here.
 
 ## Reviewers
 
@@ -22,4 +22,9 @@ here. The Advisor reviews this commit in its closing call.
 
 ## Verdict
 
-Both premises hold, and the pull request goes to the hosted Codex round with this record as its final commit.
+- Advisor, closing call on `c7f5a7e3d`: the `.coderabbit.yaml` copy and the evidence above hold, and CI is green on
+  that head.
+- Residual risk: CodeRabbit posted one automatic comment on this pull request before the configuration commit. The
+  pull requests that added the same file in their first commit received none, which suggests CodeRabbit reads the
+  configuration from the pull request's branch; the file governs every later pull request once merged.
+- The pull request goes to the hosted Codex round with this record as its final commit.
