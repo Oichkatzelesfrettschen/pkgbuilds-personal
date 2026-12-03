@@ -27,6 +27,8 @@ an upstream release live in gororoba-pkgbuilds.
 
 ## Landing
 
-Pull request, CI green, merge commit by the owner. Commit subjects read
+Pull request, CI green, the hosted Codex round answered, then a merge commit
+that the agent session makes (owner ruling of 2026-12-03); squash and rebase
+merges stay unused. Commit subjects read
 `component: mechanism`; no AI attribution; emoji-free American English.
 Builds and test suites run in CI, not on the workstation.
