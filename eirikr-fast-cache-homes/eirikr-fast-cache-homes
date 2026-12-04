@@ -6,9 +6,11 @@
 #   pairs        print SRC<TAB>DST<TAB>MODE for each cache still held as a
 #                real directory under the home (MODE link), and the old
 #                makepkg source cache while it holds entries this user owns
-#                (MODE entries); exit 2 on a path holding a tab or newline
-#   check        exit 1 unless each home path links to a target directory of
-#                this user on the filesystem of the cache root
+#                (MODE entries); exit 2 on a path holding a tab or newline,
+#                exit 1 unless the directories pass ready
+#   check        exit 1 unless the directories pass ready and each home path
+#                links to a target directory of this user on the filesystem
+#                of the cache root
 #   ready        exit 1 unless the cache root is a real 0755 directory of
 #                root and the user directory a real 0700 directory of this
 #                user
@@ -57,6 +59,19 @@ die() {
     exit 1
 }
 
+# The cache root and the user directory as the prepare unit makes them: a real
+# 0755 directory of root and a real 0700 directory of this user. /srv/fasttmp
+# is world-writable, so another user can make either one first.
+require_ready() {
+    udir=$root/$(id -un)
+    if [ -L "$root" ] || [ ! -d "$root" ] || [ "$(stat -c '%u %a' "$root")" != "$root_uid 755" ]; then
+        die "bad cache root: $root (want a real 0755 directory of uid $root_uid)"
+    fi
+    if [ -L "$udir" ] || [ ! -d "$udir" ] || [ "$(stat -c '%u %a' "$udir")" != "$(id -u) 700" ]; then
+        die "bad cache directory: $udir (want a real 0700 directory of uid $(id -u))"
+    fi
+}
+
 case $1 in
 tmpfiles)
     printf 'd %s/%%u 0700 - - -\n' "$root"
@@ -77,6 +92,7 @@ pairs)
             ;;
         esac
     done
+    require_ready
     user=$(id -un)
     while read -r name path; do
         src=$HOME/$path
@@ -96,11 +112,7 @@ EOF
 check)
     user=$(id -un)
     uid=$(id -u)
-    udir=$root/$user
-    if [ -L "$udir" ] || [ ! -d "$udir" ] || [ "$(stat -c '%u %a' "$udir")" != "$uid 700" ]; then
-        printf 'bad cache directory: %s (want a real 0700 directory of uid %s)\n' "$udir" "$uid" >&2
-        exit 1
-    fi
+    require_ready
     rootdev=$(stat -c %d "$root")
     bad=0
     while read -r name path; do
@@ -126,14 +138,7 @@ EOF
     exit "$bad"
     ;;
 ready)
-    uid=$(id -u)
-    udir=$root/$(id -un)
-    if [ -L "$root" ] || [ ! -d "$root" ] || [ "$(stat -c '%u %a' "$root")" != "$root_uid 755" ]; then
-        die "bad cache root: $root (want a real 0755 directory of uid $root_uid)"
-    fi
-    if [ -L "$udir" ] || [ ! -d "$udir" ] || [ "$(stat -c '%u %a' "$udir")" != "$uid 700" ]; then
-        die "bad cache directory: $udir (want a real 0700 directory of uid $uid)"
-    fi
+    require_ready
     ;;
 prepare)
     uid=$2

@@ -36,9 +36,11 @@ grep -qx 'ExecStart=/usr/bin/eirikr-fast-cache-homes prepare %i' "$src/eirikr-fa
     fail "user unit does not run ready before the tmpfiles step"
 
 mkdir -p "$t/home/.cache/paru" "$t/cache" "$t/old"
+chmod 755 "$t/cache"
 echo kept >"$t/home/.cache/paru/f"
 echo src >"$t/old/pkg.tar.gz"
-export HOME="$t/home" FAST_CACHE_ROOT="$t/cache" FAST_CACHE_OLD_SRCDEST="$t/old"
+# The cache root belongs to the caller here and to root on a host.
+export HOME="$t/home" FAST_CACHE_ROOT="$t/cache" FAST_CACHE_OLD_SRCDEST="$t/old" FAST_CACHE_ROOT_UID="$uid"
 
 sh "$helper" tmpfiles >"$t/u.conf"
 systemd-tmpfiles --user --create "$t/u.conf" || fail "systemd-tmpfiles exit $?"
@@ -94,10 +96,8 @@ sh "$helper" check || fail "check failed after the repairs"
 ln -sfn "$t/elsewhere" "$t/home/.cache/pip"
 expect_check_fails "pip linked elsewhere" "not linked: $t/home/.cache/pip"
 
-# ready: the cache root is a real 0755 directory of its owner (the caller
-# here, root on a host) and the user directory a real 0700 directory.
-export FAST_CACHE_ROOT_UID="$uid"
-chmod 755 "$t/cache"
+# ready, and pairs and check through it: the cache root is a real 0755
+# directory of its owner and the user directory a real 0700 directory.
 sh "$helper" ready || fail "ready failed on a prepared root"
 expect_ready_fails() {
     if sh "$helper" ready 2>"$t/ready.err"; then fail "ready passed with $1"; fi
@@ -105,8 +105,14 @@ expect_ready_fails() {
 }
 chmod 1777 "$t/cache"
 expect_ready_fails "a world-writable cache root" "bad cache root: $t/cache"
+if sh "$helper" pairs >"$t/pairs.out" 2>/dev/null; then fail "pairs passed with a world-writable cache root"; fi
+[ ! -s "$t/pairs.out" ] || fail "pairs printed rows with a world-writable cache root"
+expect_check_fails "a world-writable cache root" "bad cache root: $t/cache"
 chmod 755 "$t/cache"
-FAST_CACHE_ROOT_UID=$((uid + 1)) expect_ready_fails "a cache root of another owner" "bad cache root: $t/cache"
+if FAST_CACHE_ROOT_UID=$((uid + 1)) sh "$helper" ready 2>"$t/ready.err"; then
+    fail "ready passed with a cache root of another owner"
+fi
+grep -q "bad cache root: $t/cache" "$t/ready.err" || fail "ready message for another owner: $(cat "$t/ready.err")"
 chmod 777 "$t/cache/$user"
 expect_ready_fails "a world-writable user directory" "bad cache directory: $t/cache/$user"
 chmod 700 "$t/cache/$user"

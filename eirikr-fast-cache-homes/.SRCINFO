@@ -16,12 +16,12 @@ pkgbase = eirikr-fast-cache-homes
 	source = eirikr-fast-cache-homes.user-service-dropin
 	source = test-cache-homes.sh
 	source = README.md
-	sha256sums = 618bd0eb9daaeb42449bb3b5a02fa0b14b85d4c167de72ba8e9060f439f5f9e1
+	sha256sums = ae39e0766b44c2bfa7f5d405e88dc95953bed04c61d676aaab4beefbe331f63e
 	sha256sums = 2dfaa699c25c02043fd2b773f9d9c727ab9656108f1d997462f8ff273250b9cd
 	sha256sums = febf2d5a143f8c53d92a89f554d283fb0a220c59052cf3958d2a03937a18a854
 	sha256sums = 652ad2c37e5a8e08b8681e5703f1c60e1c5dabbccbcbe5163850275984b549b9
 	sha256sums = ec314e631ba63ec94f9eab0c3d432642898689293bb0dc0d4e598139d8e56884
-	sha256sums = 67cbe246419001f734a9f1e102e788dd5f4f7564889b70d3fad552d067119559
+	sha256sums = be33bfeb4f2e8e61ee98061c1dde9d319efd2b63fe2dfee79f34d02739d5f976
 	sha256sums = d3b297838da1402f1dd97596acc81ccd3f29f0b81a2a943588d76ac29ebd3756
 
 pkgname = eirikr-fast-cache-homes

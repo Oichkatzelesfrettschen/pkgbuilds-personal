@@ -10,7 +10,7 @@ license=('GPL-3.0-only')
 depends=('pacman' 'util-linux')
 backup=('etc/makepkg.conf.d/source-cache.conf')
 source=('source-cache.conf' 'makepkg-source-cache.tmpfiles')
-sha256sums=('e2ea24ac73789952e57d35c6a427ef146463f9ccc7a9c20ef62540ad09aefdd5'
+sha256sums=('6a2e4488df1b9a3f1a03cb6ae782f6fbb2cb1a67e45f7bab2648f4aba29a4873'
             '4558a381921a7886c32ee79882f3c94cd6b36efeeb7542d9465a4108957d0274')
 
 package() {
