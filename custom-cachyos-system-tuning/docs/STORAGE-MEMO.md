@@ -203,7 +203,10 @@ window, not before.
   The 980 takes the swap writes first and the MX500 takes spill only. Total swap is 80 GiB.
 - **Caches move to a persistent `/srv/fasttmp/cache`**, since /tmp is wiped at boot.
   These are the paru clone dir, makepkg SRCDEST (owned by eirikr-makepkg-source-cache),
-  ccache at max_size 12G, uv, the cargo registry and pip.
+  ccache at max_size 12G, the cargo registry and pip.
+- **The uv cache stays on the root filesystem** (owner, 2026-12-04 UTC). uv hardlinks its
+  cache files into each virtual environment, and a cache on another filesystem turns every
+  hardlink into a full copy.
 - **The window procedure** is in the session's maintenance runbook:
   - persistent device names (by-id and PARTUUID);
   - `sfdisk -N 5`, then `partx -u`, then a gate on the kernel's sector count before `resize2fs`;
