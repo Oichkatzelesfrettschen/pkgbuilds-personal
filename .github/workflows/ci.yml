@@ -19,7 +19,10 @@ jobs:
       - name: Scripts and install files at error severity
         run: |
           set -eu
-          git ls-files '*.sh' '*.install' | xargs -r shellcheck -S error -s sh
+          list=$(mktemp)
+          git ls-files '*.sh' '*.install' >"$list"
+          git ls-files -z | xargs -0 -r awk 'FNR == 1 && $0 == "#!/bin/sh" { print FILENAME }' >>"$list"
+          sort -u "$list" | xargs -r shellcheck -S error -s sh
   srcinfo:
     runs-on: ubuntu-latest
     container: archlinux:base-devel
@@ -43,3 +46,81 @@ jobs:
             sh scripts/srcinfo-check.sh "$d" || status=1
           done
           exit "$status"
+  build:
+    runs-on: ubuntu-latest
+    # archlinux:base-devel as read from Docker Hub on 2026-12-04.
+    container: archlinux:base-devel@sha256:25f10772416c8021a1a6bbdc2598c76b71645cc405335b52c02d13bdf37059a3
+    steps:
+      - name: Tools and build user
+        run: |
+          set -eu
+          pacman -Syu --noconfirm --needed git
+          useradd -m builder
+          install -d -o builder -g builder /var/tmp/build /var/tmp/build/pkg
+          install -d -o builder -g builder /var/tmp/build/src
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      # Each changed recipe builds with its check() as an unprivileged user.
+      # --nodeps: recipes here depend on one another and on packages outside
+      # the Arch repositories, so makepkg does not resolve them; the depends,
+      # makedepends and checkdepends that the repositories provide are installed
+      # first, since check() imports runtime libraries as well, and a
+      # checkdepends that stays missing fails the recipe.
+      - name: Build and check each changed recipe
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -eu
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          if [ "$EVENT" = pull_request ]; then base=origin/$BASE_REF; else base=$BEFORE; fi
+          dirs=$(sh scripts/changed-recipes.sh "$base")
+          srcinfo_field() {
+            sed -n "s/^[[:space:]]*$1 = //p" "$2/.SRCINFO" | sed 's/[<>=].*//' | sort -u
+          }
+          build_one() {
+            d=$1
+            dest=/var/tmp/build/src/$d
+            cp -r "$d" "$dest" || return 1
+            chown -R builder:builder "$dest" || return 1
+            set --
+            for p in $(srcinfo_field depends "$d") $(srcinfo_field makedepends "$d") $(srcinfo_field checkdepends "$d"); do
+              if pacman -Sp --print-format '%n' "$p" >/dev/null 2>&1; then
+                set -- "$@" "$p"
+              fi
+            done
+            if [ "$#" -gt 0 ]; then
+              pacman -S --needed --noconfirm --asdeps "$@" || return 1
+            fi
+            for p in $(srcinfo_field checkdepends "$d"); do
+              if ! pacman -T "$p" >/dev/null; then
+                echo "::error::$d checkdepends $p cannot be installed"
+                return 1
+              fi
+            done
+            (cd "$dest" &&
+              setpriv --reuid=builder --regid=builder --clear-groups -- \
+                env HOME=/home/builder USER=builder LOGNAME=builder \
+                PKGDEST=/var/tmp/build/pkg makepkg --nodeps --cleanbuild --noconfirm)
+          }
+          status=0
+          for d in $dirs; do
+            if ! build_one "$d"; then
+              echo "::error::$d did not build or check"
+              status=1
+            fi
+          done
+          exit "$status"
+      - name: Archive built packages
+        run: |
+          set -eu
+          if ls /var/tmp/build/pkg/*.pkg.tar.* >/dev/null 2>&1; then
+            tar -C /var/tmp/build/pkg -cf /var/tmp/build/packages.tar .
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: packages
+          path: /var/tmp/build/packages.tar
+          if-no-files-found: ignore

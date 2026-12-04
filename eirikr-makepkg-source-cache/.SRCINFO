@@ -1,14 +1,16 @@
 pkgbase = eirikr-makepkg-source-cache
-	pkgdesc = Point makepkg's SRCDEST at a reboot-persistent shared source cache
-	pkgver = 1.0.0
+	pkgdesc = Point makepkg's SRCDEST at a reboot-persistent shared source cache, on the fast cache root when present
+	pkgver = 1.1.0
 	pkgrel = 1
 	url = https://man.archlinux.org/man/makepkg.conf.5
 	arch = any
 	license = GPL-3.0-only
 	depends = pacman
+	depends = util-linux
+	backup = etc/makepkg.conf.d/source-cache.conf
 	source = source-cache.conf
 	source = makepkg-source-cache.tmpfiles
-	sha256sums = efdc7552c68a81b3fd01813adfffdb355138919105cced648bac2aec34ea90e6
+	sha256sums = 6a2e4488df1b9a3f1a03cb6ae782f6fbb2cb1a67e45f7bab2648f4aba29a4873
 	sha256sums = 4558a381921a7886c32ee79882f3c94cd6b36efeeb7542d9465a4108957d0274
 
 pkgname = eirikr-makepkg-source-cache

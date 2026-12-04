@@ -1,0 +1,47 @@
+# Maintainer: Oichkatzelesfrettschen <151315375+Oichkatzelesfrettschen@users.noreply.github.com>
+
+pkgname=eirikr-fast-cache-homes
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Link build and package caches under the home to the fast SSD cache root"
+arch=('any')
+url='https://man.archlinux.org/man/tmpfiles.d.5'
+license=('GPL-3.0-only')
+depends=('custom-fast-temporary-directories' 'systemd' 'sh')
+checkdepends=('systemd')
+source=('eirikr-fast-cache-homes'
+        'eirikr-fast-cache-homes.user-tmpfiles'
+        'eirikr-fast-cache-homes.service'
+        'eirikr-fast-cache-homes-prepare@.service'
+        'eirikr-fast-cache-homes.user-service-dropin'
+        'test-cache-homes.sh'
+        'README.md')
+sha256sums=('a35076fafbe3db7e968c2710805f9afd1e956471c99bed31b9831cf88be0b924'
+            '2dfaa699c25c02043fd2b773f9d9c727ab9656108f1d997462f8ff273250b9cd'
+            'febf2d5a143f8c53d92a89f554d283fb0a220c59052cf3958d2a03937a18a854'
+            '652ad2c37e5a8e08b8681e5703f1c60e1c5dabbccbcbe5163850275984b549b9'
+            'ec314e631ba63ec94f9eab0c3d432642898689293bb0dc0d4e598139d8e56884'
+            '7e097c536c79f8728281995689ca4911d7a9c41e8b5a8d0adbf08c6294ad243c'
+            'd3b297838da1402f1dd97596acc81ccd3f29f0b81a2a943588d76ac29ebd3756')
+
+check() {
+    sh "$srcdir/test-cache-homes.sh" "$srcdir"
+}
+
+package() {
+    install -Dm755 "$srcdir/eirikr-fast-cache-homes" "$pkgdir/usr/bin/eirikr-fast-cache-homes"
+    install -Dm644 "$srcdir/eirikr-fast-cache-homes.user-tmpfiles" \
+        "$pkgdir/usr/share/$pkgname/user-tmpfiles.conf"
+    install -Dm644 "$srcdir/eirikr-fast-cache-homes-prepare@.service" \
+        "$pkgdir/usr/lib/systemd/system/eirikr-fast-cache-homes-prepare@.service"
+    install -Dm644 "$srcdir/eirikr-fast-cache-homes.user-service-dropin" \
+        "$pkgdir/usr/lib/systemd/system/user@.service.d/eirikr-fast-cache-homes.conf"
+    install -Dm644 "$srcdir/eirikr-fast-cache-homes.service" \
+        "$pkgdir/usr/lib/systemd/user/eirikr-fast-cache-homes.service"
+    # Enabled for every user manager; systemctl --global mask turns it off,
+    # while --global disable cannot remove a link under /usr/lib.
+    install -d "$pkgdir/usr/lib/systemd/user/basic.target.wants"
+    ln -s ../eirikr-fast-cache-homes.service \
+        "$pkgdir/usr/lib/systemd/user/basic.target.wants/eirikr-fast-cache-homes.service"
+    install -Dm644 "$srcdir/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

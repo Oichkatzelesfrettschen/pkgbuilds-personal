@@ -1,0 +1,193 @@
+#!/bin/sh
+# eirikr-fast-cache-homes: the one table of tool caches that live under the
+# fast cache root, and the views of it the package and the move use.
+#   tmpfiles     print the user tmpfiles lines: a d line per target and an L
+#                line linking the home path to it, plus the makepkg sources
+#   pairs        print SRC<TAB>DST<TAB>MODE for each cache still held as a
+#                real directory under the home (MODE link), and the old
+#                makepkg source cache while it holds entries this user owns
+#                (MODE entries); exit 2 on a path holding a tab or newline,
+#                exit 1 unless the directories pass ready
+#   check        exit 1 unless the directories pass ready and each home path
+#                links to a target directory of this user on the filesystem
+#                of the cache root
+#   ready        exit 1 unless the cache root is a real 0755 directory of
+#                root and the user directory a real 0700 directory of this
+#                user
+#   prepare UID  as root, make the cache root and the private directory of
+#                the user with that UID; skip system accounts
+# FAST_CACHE_ROOT, FAST_CACHE_OLD_SRCDEST, FAST_CACHE_LOGIN_DEFS and
+# FAST_CACHE_ROOT_UID replace the roots, the UID_MIN file and the owner of
+# the cache root in tests.
+set -eu
+
+root=${FAST_CACHE_ROOT:-/srv/fasttmp/cache}
+old_srcdest=${FAST_CACHE_OLD_SRCDEST:-/var/cache/makepkg/sources}
+login_defs=${FAST_CACHE_LOGIN_DEFS:-/etc/login.defs}
+root_uid=${FAST_CACHE_ROOT_UID:-0}
+tab=$(printf '\t')
+nl=$(printf '\nx')
+nl=${nl%x}
+
+# NAME PATH-UNDER-HOME, one row per cache. The uv cache is absent: uv
+# hardlinks cache files into each virtual environment, and a cache on another
+# filesystem turns every later install into a full copy on the home
+# filesystem.
+table() {
+    cat <<'EOF'
+paru .cache/paru
+ccache .cache/ccache
+pip .cache/pip
+cargo-registry .cargo/registry
+EOF
+}
+
+usage() {
+    echo "usage: eirikr-fast-cache-homes tmpfiles|pairs|check|ready|prepare UID" >&2
+    exit 2
+}
+[ "$#" -ge 1 ] || usage
+if [ "$1" = prepare ]; then
+    [ "$#" -eq 2 ] || usage
+else
+    [ "$#" -eq 1 ] || usage
+fi
+rows=$(table)
+
+die() {
+    printf 'eirikr-fast-cache-homes: %s\n' "$*" >&2
+    exit 1
+}
+
+# The cache root and the user directory as the prepare unit makes them: a real
+# 0755 directory of root and a real 0700 directory of this user. /srv/fasttmp
+# is world-writable, so another user can make either one first.
+require_ready() {
+    udir=$root/$(id -un)
+    if [ -L "$root" ] || [ ! -d "$root" ] || [ "$(stat -c '%u %a' "$root")" != "$root_uid 755" ]; then
+        die "bad cache root: $root (want a real 0755 directory of uid $root_uid)"
+    fi
+    if [ -L "$udir" ] || [ ! -d "$udir" ] || [ "$(stat -c '%u %a' "$udir")" != "$(id -u) 700" ]; then
+        die "bad cache directory: $udir (want a real 0700 directory of uid $(id -u))"
+    fi
+}
+
+case $1 in
+tmpfiles)
+    printf 'd %s/%%u 0700 - - -\n' "$root"
+    while read -r name path; do
+        printf 'd %s/%%u/%s 0700 - - -\n' "$root" "$name"
+        printf 'L %%h/%s - - - - %s/%%u/%s\n' "$path" "$root" "$name"
+    done <<EOF
+$rows
+EOF
+    printf 'd %s/%%u/makepkg-sources 0700 - - -\n' "$root"
+    ;;
+pairs)
+    for v in "$HOME" "$root" "$old_srcdest"; do
+        case $v in
+        *"$tab"* | *"$nl"*)
+            echo "eirikr-fast-cache-homes: a path holds a tab or newline" >&2
+            exit 2
+            ;;
+        esac
+    done
+    require_ready
+    user=$(id -un)
+    while read -r name path; do
+        src=$HOME/$path
+        if [ -d "$src" ] && [ ! -L "$src" ]; then
+            printf '%s\t%s\t%s\n' "$src" "$root/$user/$name" link
+        fi
+    done <<EOF
+$rows
+EOF
+    if [ -d "$old_srcdest" ] && [ ! -L "$old_srcdest" ]; then
+        found=$(find "$old_srcdest" -mindepth 1 -maxdepth 1 -user "$user" -print -quit)
+        if [ -n "$found" ]; then
+            printf '%s\t%s\t%s\n' "$old_srcdest" "$root/$user/makepkg-sources" entries
+        fi
+    fi
+    ;;
+check)
+    user=$(id -un)
+    uid=$(id -u)
+    require_ready
+    rootdev=$(stat -c %d "$root")
+    bad=0
+    while read -r name path; do
+        src=$HOME/$path
+        dst=$udir/$name
+        if [ ! -L "$src" ] || [ "$(readlink "$src")" != "$dst" ]; then
+            printf 'not linked: %s (target %s)\n' "$src" "$dst" >&2
+            bad=1
+            continue
+        fi
+        if [ -L "$dst" ] || [ ! -d "$dst" ]; then
+            printf 'target is not a real directory: %s\n' "$dst" >&2
+            bad=1
+            continue
+        fi
+        if [ "$(stat -c '%u %d' "$dst")" != "$uid $rootdev" ]; then
+            printf 'target of another user or filesystem: %s\n' "$dst" >&2
+            bad=1
+        fi
+    done <<EOF
+$rows
+EOF
+    exit "$bad"
+    ;;
+ready)
+    require_ready
+    ;;
+prepare)
+    uid=$2
+    case $uid in
+    '' | *[!0-9]*) die "UID is not a number: $uid" ;;
+    esac
+    uid_min=1000
+    if [ -r "$login_defs" ]; then
+        v=$(awk '$1 == "UID_MIN" { print $2; exit }' "$login_defs")
+        case $v in
+        '' | *[!0-9]*) ;;
+        *) uid_min=$v ;;
+        esac
+    fi
+    if [ "$uid" -lt "$uid_min" ] || [ "$uid" -eq 65534 ]; then
+        echo "skip: uid $uid is a system account"
+        exit 0
+    fi
+    entry=$(getent passwd "$uid") || die "no passwd entry for uid $uid"
+    name=${entry%%:*}
+    gid=$(printf '%s\n' "$entry" | cut -d: -f4)
+    case $name in
+    '' | .* | */*) die "unusable account name for uid $uid" ;;
+    esac
+
+    # mkdir fails on any existing entry, a symbolic link included, so a link
+    # raced into the world-writable /srv/fasttmp is never followed. An existing
+    # root counts only as a real directory of the caller, which the sticky
+    # parent keeps other users from renaming or replacing.
+    if ! mkdir -m 0755 "$root" 2>/dev/null; then
+        if [ -L "$root" ] || [ ! -d "$root" ]; then
+            die "$root is not a real directory"
+        fi
+    fi
+    # The expected owner is the caller, root in the system unit, so the
+    # refusal cases run unprivileged in the test.
+    [ "$(stat -c %u:%g "$root")" = "$(id -u):$(id -g)" ] || die "$root is not owned by the caller"
+    [ "$(stat -c %a "$root")" = 755 ] || chmod 0755 "$root"
+
+    d=$root/$name
+    if [ -L "$d" ]; then
+        die "$d is a symbolic link"
+    elif [ -e "$d" ]; then
+        [ -d "$d" ] || die "$d is not a directory"
+        [ "$(stat -c %u "$d")" = "$uid" ] || die "$d belongs to another user"
+        [ "$(stat -c %a "$d")" = 700 ] || chmod 0700 "$d"
+    else
+        install -d -m 0700 -o "$uid" -g "$gid" "$d"
+    fi
+    ;;
+*) usage ;;
+esac

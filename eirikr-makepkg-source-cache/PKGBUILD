@@ -1,15 +1,16 @@
 # Maintainer: Oichkatzelesfrettschen <151315375+Oichkatzelesfrettschen@users.noreply.github.com>
 
 pkgname=eirikr-makepkg-source-cache
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
-pkgdesc="Point makepkg's SRCDEST at a reboot-persistent shared source cache"
+pkgdesc="Point makepkg's SRCDEST at a reboot-persistent shared source cache, on the fast cache root when present"
 arch=('any')
 url='https://man.archlinux.org/man/makepkg.conf.5'
 license=('GPL-3.0-only')
-depends=('pacman')
+depends=('pacman' 'util-linux')
+backup=('etc/makepkg.conf.d/source-cache.conf')
 source=('source-cache.conf' 'makepkg-source-cache.tmpfiles')
-sha256sums=('efdc7552c68a81b3fd01813adfffdb355138919105cced648bac2aec34ea90e6'
+sha256sums=('6a2e4488df1b9a3f1a03cb6ae782f6fbb2cb1a67e45f7bab2648f4aba29a4873'
             '4558a381921a7886c32ee79882f3c94cd6b36efeeb7542d9465a4108957d0274')
 
 package() {
