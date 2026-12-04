@@ -60,3 +60,14 @@ The Advisor reviewed last, on `8104132`, with the dispositions above:
 
 A user who makes `/srv/fasttmp/cache` before the prepare unit runs blocks every user's links, moves and fast source
 directory until root removes it; the pull-request body lists it as residual risk.
+
+## Hosted round
+
+Codex reviewed `a8e790d` and opened two threads, both answered and resolved:
+
+- P1: `prepare` tested for the cache root and then ran `install -d`, which follows a symbolic link raced into the
+  world-writable `/srv/fasttmp` in between and chowns and chmods its target as root. Fixed in `b102f19`: `mkdir` fails
+  on any existing entry and never follows the final component; the test adds an absent root and a linked root whose
+  target keeps its mode.
+- P2: the CI build installed only makedepends and checkdepends, while `check()` imports runtime libraries declared in
+  `depends` (tomlkit and pydantic for source-analysis-mcp). Fixed in `2af92a7`.
