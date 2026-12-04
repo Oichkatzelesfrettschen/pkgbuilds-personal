@@ -10,17 +10,19 @@ license=('GPL-3.0-only')
 depends=('custom-fast-temporary-directories' 'systemd' 'sh')
 checkdepends=('systemd')
 source=('eirikr-fast-cache-homes'
-        'eirikr-fast-cache-homes.tmpfiles'
         'eirikr-fast-cache-homes.user-tmpfiles'
         'eirikr-fast-cache-homes.service'
+        'eirikr-fast-cache-homes-prepare@.service'
+        'eirikr-fast-cache-homes.user-service-dropin'
         'test-cache-homes.sh'
         'README.md')
-sha256sums=('8d983fa15ac2506967a6311e80c5d1361949654f8f0222b60f03e526646b0763'
-            'd14e4def873ab18c627327a508c1c78e4e21ff6d8d8be5475660d85b33fdb441'
-            '9de3f20b8377915cd9ea2e7177bb5a9235df9aea2199e54c163d82ff865fdf65'
-            '0f305ff7d4f8a307c26c2a9033a9dd923f978662525c5fbdd88c55c0131e93ad'
-            'ef39d0f3a193fef2c324c073ab0254bf9a2677dd7a5fe5f3a21f0d7135e99772'
-            '989d7795bfaa3c999bcf20a781617274147b8a076aadeaecca2d9f9399e5aa9b')
+sha256sums=('87f194b169db1e06b506535867a8d21c4bbf2958e8dafaa9a1edfc4952150888'
+            '2dfaa699c25c02043fd2b773f9d9c727ab9656108f1d997462f8ff273250b9cd'
+            '37f97d8a88444f72e597348ca1537781a07807b78b52949e7e9ec99cdae6c08a'
+            '652ad2c37e5a8e08b8681e5703f1c60e1c5dabbccbcbe5163850275984b549b9'
+            'ec314e631ba63ec94f9eab0c3d432642898689293bb0dc0d4e598139d8e56884'
+            'b9a0950bc5034d2251028d2bd1e56c2604cda4b098bdb1c5cbe27ebcdeb00a09'
+            'fda75dc5481fa2ce2f1645652da73ac84c749c911ce0afd96942292dbb737c42')
 
 check() {
     sh "$srcdir/test-cache-homes.sh" "$srcdir"
@@ -28,15 +30,18 @@ check() {
 
 package() {
     install -Dm755 "$srcdir/eirikr-fast-cache-homes" "$pkgdir/usr/bin/eirikr-fast-cache-homes"
-    install -Dm644 "$srcdir/eirikr-fast-cache-homes.tmpfiles" \
-        "$pkgdir/usr/lib/tmpfiles.d/eirikr-fast-cache-homes.conf"
     install -Dm644 "$srcdir/eirikr-fast-cache-homes.user-tmpfiles" \
-        "$pkgdir/usr/share/user-tmpfiles.d/eirikr-fast-cache-homes.conf"
+        "$pkgdir/usr/share/$pkgname/user-tmpfiles.conf"
+    install -Dm644 "$srcdir/eirikr-fast-cache-homes-prepare@.service" \
+        "$pkgdir/usr/lib/systemd/system/eirikr-fast-cache-homes-prepare@.service"
+    install -Dm644 "$srcdir/eirikr-fast-cache-homes.user-service-dropin" \
+        "$pkgdir/usr/lib/systemd/system/user@.service.d/eirikr-fast-cache-homes.conf"
     install -Dm644 "$srcdir/eirikr-fast-cache-homes.service" \
         "$pkgdir/usr/lib/systemd/user/eirikr-fast-cache-homes.service"
-    # Enabled for every user, as systemctl --global enable would do.
-    install -d "$pkgdir/usr/lib/systemd/user/default.target.wants"
+    # Enabled for every user manager; systemctl --global mask turns it off,
+    # while --global disable cannot remove a link under /usr/lib.
+    install -d "$pkgdir/usr/lib/systemd/user/basic.target.wants"
     ln -s ../eirikr-fast-cache-homes.service \
-        "$pkgdir/usr/lib/systemd/user/default.target.wants/eirikr-fast-cache-homes.service"
+        "$pkgdir/usr/lib/systemd/user/basic.target.wants/eirikr-fast-cache-homes.service"
     install -Dm644 "$srcdir/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
 }

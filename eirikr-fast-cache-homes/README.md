@@ -11,7 +11,7 @@ symbolic link per cache under the home directory.
 | ccache | `~/.cache/ccache` | `/srv/fasttmp/cache/USER/ccache` |
 | pip | `~/.cache/pip` | `/srv/fasttmp/cache/USER/pip` |
 | cargo registry | `~/.cargo/registry` | `/srv/fasttmp/cache/USER/cargo-registry` |
-| makepkg SRCDEST | set by eirikr-makepkg-source-cache 1.1.0 | `/srv/fasttmp/cache/makepkg-sources` |
+| makepkg SRCDEST | set by eirikr-makepkg-source-cache 1.1.0 | `/srv/fasttmp/cache/USER/makepkg-sources` |
 
 ## Justification
 
@@ -36,16 +36,27 @@ raises the root's writes instead of lowering them.
 
 ## Mechanism
 
-- `/usr/lib/tmpfiles.d/eirikr-fast-cache-homes.conf` creates the sticky root
-  `/srv/fasttmp/cache` and the shared `makepkg-sources` directory.
-- `/usr/share/user-tmpfiles.d/eirikr-fast-cache-homes.conf` holds, for each
-  cache, a `d` line for the target and a plain `L` line for the home path. A
-  plain `L` leaves an existing real directory in place and exits 0, so
-  installing the package moves nothing.
-- The user unit `eirikr-fast-cache-homes.service`, enabled for every user,
-  applies that file at login when `/srv/fasttmp` is mounted, then runs
-  `eirikr-fast-cache-homes check`, which fails the unit while any cache is
-  still a real directory or links elsewhere.
+- The system unit `eirikr-fast-cache-homes-prepare@UID.service` runs
+  `eirikr-fast-cache-homes prepare UID` as root for each user manager that
+  starts, through a drop-in on `user@.service`. It makes `/srv/fasttmp/cache`
+  a root-owned 0755 directory and `/srv/fasttmp/cache/USER` a 0700 directory
+  owned by that user, skips accounts below `UID_MIN` and uid 65534, and fails
+  on a symbolic link or another owner's directory at either path. No
+  directory under the cache root is world-writable, so no user can create
+  another user's cache path ahead of that user.
+- `/usr/share/eirikr-fast-cache-homes/user-tmpfiles.conf` holds, for each
+  cache, a `d` line for the target and a plain `L` line for the home path,
+  plus the `d` line of `makepkg-sources`. It sits outside
+  `user-tmpfiles.d`, which the user manager applies before the unit's
+  conditions. A plain `L` leaves an existing real directory in place and
+  exits 0, so installing the package moves nothing.
+- The user unit `eirikr-fast-cache-homes.service`, enabled for every user
+  manager under `basic.target.wants`, applies that file at login when
+  `/srv/fasttmp` is mounted and the user's directory exists, then runs
+  `eirikr-fast-cache-homes check`. `check` fails the unit while any home path
+  is not a link to its target, or a target is not a real directory of the
+  user on the filesystem of the cache root. `systemctl --global mask
+  eirikr-fast-cache-homes.service` turns the unit off.
 - `eirikr-fast-cache-homes pairs` prints `SRC<TAB>DST<TAB>MODE` for each cache
   still held as a real directory (`link`) and for the old SRCDEST while it
   holds entries of this user (`entries`). A post-boot move, run while no
@@ -55,7 +66,9 @@ raises the root's writes instead of lowering them.
 ## Rollback
 
 For one cache: `trash-put ~/.cache/NAME && mv /srv/fasttmp/cache/USER/NAME
-~/.cache/NAME`. Removing the package leaves the links and the targets; the
+~/.cache/NAME`; for the cargo registry,
+`trash-put ~/.cargo/registry && mv /srv/fasttmp/cache/USER/cargo-registry
+~/.cargo/registry`. Removing the package leaves the links and the targets; the
 same two commands per cache restore the old layout.
 
 ## Falsifiers
@@ -69,6 +82,10 @@ same two commands per cache restore the old layout.
 ## Check
 
 `check()` runs `test-cache-homes.sh` against a temporary home: the shipped
-user-tmpfiles file equals the helper's table, an `L` line over a real
-directory leaves it, `pairs` lists only real directories and owned source
-entries, and `check` fails until each home path links to its target.
+user tmpfiles file equals the helper's table and the user unit applies it from
+the private path, an `L` line over a real directory leaves it, `pairs` lists
+only real directories and owned source entries and refuses a tab in a path,
+`check` fails until each home path links to its target and fails for a
+dangling link, a link to a file, a target that is a link and a 0755 user
+directory, and `prepare` skips system accounts and refuses a link in place of
+the user directory.

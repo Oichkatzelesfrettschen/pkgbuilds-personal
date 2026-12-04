@@ -1,0 +1,10 @@
+[Unit]
+Description=Prepare the fast cache directory of user %i
+Documentation=file:///usr/share/doc/eirikr-fast-cache-homes/README.md
+ConditionPathIsMountPoint=/srv/fasttmp
+RequiresMountsFor=/srv/fasttmp
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/eirikr-fast-cache-homes prepare %i

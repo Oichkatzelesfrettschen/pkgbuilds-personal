@@ -1,18 +1,27 @@
 [Unit]
 Description=Link tool caches under the home to the fast cache root
 Documentation=file:///usr/share/doc/eirikr-fast-cache-homes/README.md
+# The unit's own conditions apply because its tmpfiles file sits outside
+# user-tmpfiles.d, which systemd-tmpfiles-setup.service of the user manager
+# applies before basic.target with no conditions.
+DefaultDependencies=no
+Before=basic.target shutdown.target
+Conflicts=shutdown.target
 ConditionPathIsMountPoint=/srv/fasttmp
 # System accounts with a user manager, such as the display manager's greeter,
 # keep their caches where they are.
 ConditionUser=!@system
+# The system unit eirikr-fast-cache-homes-prepare@.service makes this
+# directory before the user manager starts.
+ConditionPathIsDirectory=/srv/fasttmp/cache/%u
 
 [Service]
 Type=oneshot
 # A plain L line leaves an existing real directory in place and exits 0, so a
 # cache moves only through the post-boot move; check then fails this unit
 # until every home path links to its target.
-ExecStart=/usr/bin/systemd-tmpfiles --user --create /usr/share/user-tmpfiles.d/eirikr-fast-cache-homes.conf
+ExecStart=/usr/bin/systemd-tmpfiles --user --create /usr/share/eirikr-fast-cache-homes/user-tmpfiles.conf
 ExecStart=/usr/bin/eirikr-fast-cache-homes check
 
 [Install]
-WantedBy=default.target
+WantedBy=basic.target

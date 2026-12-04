@@ -10,3 +10,4 @@ d /srv/fasttmp/cache/%u/pip 0700 - - -
 L %h/.cache/pip - - - - /srv/fasttmp/cache/%u/pip
 d /srv/fasttmp/cache/%u/cargo-registry 0700 - - -
 L %h/.cargo/registry - - - - /srv/fasttmp/cache/%u/cargo-registry
+d /srv/fasttmp/cache/%u/makepkg-sources 0700 - - -
