@@ -63,9 +63,10 @@ jobs:
           fetch-depth: 0
       # Each changed recipe builds with its check() as an unprivileged user.
       # --nodeps: recipes here depend on one another and on packages outside
-      # the Arch repositories, so makepkg does not resolve them; the makedepends
-      # and checkdepends that the repositories provide are installed first, and
-      # a checkdepends that stays missing fails the recipe.
+      # the Arch repositories, so makepkg does not resolve them; the depends,
+      # makedepends and checkdepends that the repositories provide are installed
+      # first, since check() imports runtime libraries as well, and a
+      # checkdepends that stays missing fails the recipe.
       - name: Build and check each changed recipe
         env:
           EVENT: ${{ github.event_name }}
@@ -85,7 +86,7 @@ jobs:
             cp -r "$d" "$dest" || return 1
             chown -R builder:builder "$dest" || return 1
             set --
-            for p in $(srcinfo_field makedepends "$d") $(srcinfo_field checkdepends "$d"); do
+            for p in $(srcinfo_field depends "$d") $(srcinfo_field makedepends "$d") $(srcinfo_field checkdepends "$d"); do
               if pacman -Sp --print-format '%n' "$p" >/dev/null 2>&1; then
                 set -- "$@" "$p"
               fi
