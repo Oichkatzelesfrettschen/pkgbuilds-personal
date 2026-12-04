@@ -16,12 +16,12 @@ source=('eirikr-fast-cache-homes'
         'eirikr-fast-cache-homes.user-service-dropin'
         'test-cache-homes.sh'
         'README.md')
-sha256sums=('ae39e0766b44c2bfa7f5d405e88dc95953bed04c61d676aaab4beefbe331f63e'
+sha256sums=('a35076fafbe3db7e968c2710805f9afd1e956471c99bed31b9831cf88be0b924'
             '2dfaa699c25c02043fd2b773f9d9c727ab9656108f1d997462f8ff273250b9cd'
             'febf2d5a143f8c53d92a89f554d283fb0a220c59052cf3958d2a03937a18a854'
             '652ad2c37e5a8e08b8681e5703f1c60e1c5dabbccbcbe5163850275984b549b9'
             'ec314e631ba63ec94f9eab0c3d432642898689293bb0dc0d4e598139d8e56884'
-            'be33bfeb4f2e8e61ee98061c1dde9d319efd2b63fe2dfee79f34d02739d5f976'
+            '7e097c536c79f8728281995689ca4911d7a9c41e8b5a8d0adbf08c6294ad243c'
             'd3b297838da1402f1dd97596acc81ccd3f29f0b81a2a943588d76ac29ebd3756')
 
 check() {

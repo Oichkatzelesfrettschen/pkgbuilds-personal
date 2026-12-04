@@ -146,4 +146,13 @@ FAST_CACHE_ROOT="$t/prep" sh "$helper" prepare "$uid" || fail "prepare failed on
 [ -d "$t/prep/$user" ] && [ ! -L "$t/prep/$user" ] || fail "prepare made no directory"
 [ "$(stat -c %a "$t/prep/$user")" = 700 ] || fail "prepare directory is not 0700"
 FAST_CACHE_ROOT="$t/prep" sh "$helper" prepare "$uid" || fail "prepare is not repeatable"
+# An absent root is made by mkdir as a 0755 directory of the caller; a link at
+# the root path is refused, and its target keeps its owner and mode.
+FAST_CACHE_ROOT="$t/fresh" sh "$helper" prepare "$uid" || fail "prepare failed on an absent root"
+[ "$(stat -c %a "$t/fresh")" = 755 ] && [ -d "$t/fresh/$user" ] || fail "prepare made no 0755 root and user directory"
+mkdir -m 0700 "$t/victim"
+ln -s "$t/victim" "$t/linked-root"
+if FAST_CACHE_ROOT="$t/linked-root" sh "$helper" prepare "$uid" 2>"$t/prep.err"; then fail "prepare accepted a linked root"; fi
+grep -q "$t/linked-root is not a real directory" "$t/prep.err" || fail "prepare message: $(cat "$t/prep.err")"
+[ "$(stat -c %a "$t/victim")" = 700 ] && [ -z "$(ls -A "$t/victim")" ] || fail "prepare changed the target of a linked root"
 echo "test-cache-homes: PASS"

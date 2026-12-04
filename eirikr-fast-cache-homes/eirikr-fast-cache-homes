@@ -164,11 +164,14 @@ prepare)
     '' | .* | */*) die "unusable account name for uid $uid" ;;
     esac
 
-    if [ -L "$root" ] || { [ -e "$root" ] && [ ! -d "$root" ]; }; then
-        die "$root is not a real directory"
-    fi
-    if [ ! -e "$root" ]; then
-        install -d -m 0755 -o root -g root "$root"
+    # mkdir fails on any existing entry, a symbolic link included, so a link
+    # raced into the world-writable /srv/fasttmp is never followed. An existing
+    # root counts only as a real directory of the caller, which the sticky
+    # parent keeps other users from renaming or replacing.
+    if ! mkdir -m 0755 "$root" 2>/dev/null; then
+        if [ -L "$root" ] || [ ! -d "$root" ]; then
+            die "$root is not a real directory"
+        fi
     fi
     # The expected owner is the caller, root in the system unit, so the
     # refusal cases run unprivileged in the test.
