@@ -3,7 +3,8 @@
 # home: the shipped file matches the table and sits outside user-tmpfiles.d,
 # an L line over a real directory leaves it, pairs lists only real
 # directories and owned source entries and refuses a tab in a path, check
-# fails until each home path links to a sound target, and prepare skips
+# fails until each home path links to a sound target, ready refuses a cache
+# root or user directory of the wrong owner, mode or type, and prepare skips
 # system accounts and refuses a symbolic link in place of a user directory.
 # usage: sh test-cache-homes.sh SRCDIR
 # The temporary home lives under SRCDIR, which makepkg removes with the build.
@@ -31,6 +32,8 @@ grep -qx 'ExecStart=/usr/bin/systemd-tmpfiles --user --create /usr/share/eirikr-
 if grep -q '^ExecStart=.*user-tmpfiles\.d' "$unit"; then fail "user unit applies a user-tmpfiles.d file"; fi
 grep -qx 'ExecStart=/usr/bin/eirikr-fast-cache-homes prepare %i' "$src/eirikr-fast-cache-homes-prepare@.service" ||
     fail "prepare unit does not run the helper"
+[ "$(grep -m 1 '^ExecStart=' "$unit")" = 'ExecStart=/usr/bin/eirikr-fast-cache-homes ready' ] ||
+    fail "user unit does not run ready before the tmpfiles step"
 
 mkdir -p "$t/home/.cache/paru" "$t/cache" "$t/old"
 echo kept >"$t/home/.cache/paru/f"
@@ -90,6 +93,29 @@ sh "$helper" check || fail "check failed after the repairs"
 
 ln -sfn "$t/elsewhere" "$t/home/.cache/pip"
 expect_check_fails "pip linked elsewhere" "not linked: $t/home/.cache/pip"
+
+# ready: the cache root is a real 0755 directory of its owner (the caller
+# here, root on a host) and the user directory a real 0700 directory.
+export FAST_CACHE_ROOT_UID="$uid"
+chmod 755 "$t/cache"
+sh "$helper" ready || fail "ready failed on a prepared root"
+expect_ready_fails() {
+    if sh "$helper" ready 2>"$t/ready.err"; then fail "ready passed with $1"; fi
+    grep -q "$2" "$t/ready.err" || fail "ready message for $1: $(cat "$t/ready.err")"
+}
+chmod 1777 "$t/cache"
+expect_ready_fails "a world-writable cache root" "bad cache root: $t/cache"
+chmod 755 "$t/cache"
+FAST_CACHE_ROOT_UID=$((uid + 1)) expect_ready_fails "a cache root of another owner" "bad cache root: $t/cache"
+chmod 777 "$t/cache/$user"
+expect_ready_fails "a world-writable user directory" "bad cache directory: $t/cache/$user"
+chmod 700 "$t/cache/$user"
+mv "$t/cache/$user" "$t/cache/$user.real"
+ln -s "$t/cache/$user.real" "$t/cache/$user"
+expect_ready_fails "a user directory that is a symbolic link" "bad cache directory: $t/cache/$user"
+rm -f "$t/cache/$user"
+mv "$t/cache/$user.real" "$t/cache/$user"
+sh "$helper" ready || fail "ready failed after the repairs"
 
 if sh "$helper" bogus 2>/dev/null; then fail "unknown command accepted"; fi
 

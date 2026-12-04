@@ -16,13 +16,13 @@ source=('eirikr-fast-cache-homes'
         'eirikr-fast-cache-homes.user-service-dropin'
         'test-cache-homes.sh'
         'README.md')
-sha256sums=('87f194b169db1e06b506535867a8d21c4bbf2958e8dafaa9a1edfc4952150888'
+sha256sums=('618bd0eb9daaeb42449bb3b5a02fa0b14b85d4c167de72ba8e9060f439f5f9e1'
             '2dfaa699c25c02043fd2b773f9d9c727ab9656108f1d997462f8ff273250b9cd'
-            '37f97d8a88444f72e597348ca1537781a07807b78b52949e7e9ec99cdae6c08a'
+            'febf2d5a143f8c53d92a89f554d283fb0a220c59052cf3958d2a03937a18a854'
             '652ad2c37e5a8e08b8681e5703f1c60e1c5dabbccbcbe5163850275984b549b9'
             'ec314e631ba63ec94f9eab0c3d432642898689293bb0dc0d4e598139d8e56884'
-            'b9a0950bc5034d2251028d2bd1e56c2604cda4b098bdb1c5cbe27ebcdeb00a09'
-            'fda75dc5481fa2ce2f1645652da73ac84c749c911ce0afd96942292dbb737c42')
+            '67cbe246419001f734a9f1e102e788dd5f4f7564889b70d3fad552d067119559'
+            'd3b297838da1402f1dd97596acc81ccd3f29f0b81a2a943588d76ac29ebd3756')
 
 check() {
     sh "$srcdir/test-cache-homes.sh" "$srcdir"

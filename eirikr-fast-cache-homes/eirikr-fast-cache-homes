@@ -9,15 +9,20 @@
 #                (MODE entries); exit 2 on a path holding a tab or newline
 #   check        exit 1 unless each home path links to a target directory of
 #                this user on the filesystem of the cache root
+#   ready        exit 1 unless the cache root is a real 0755 directory of
+#                root and the user directory a real 0700 directory of this
+#                user
 #   prepare UID  as root, make the cache root and the private directory of
 #                the user with that UID; skip system accounts
-# FAST_CACHE_ROOT, FAST_CACHE_OLD_SRCDEST and FAST_CACHE_LOGIN_DEFS replace
-# the roots and the UID_MIN file in tests.
+# FAST_CACHE_ROOT, FAST_CACHE_OLD_SRCDEST, FAST_CACHE_LOGIN_DEFS and
+# FAST_CACHE_ROOT_UID replace the roots, the UID_MIN file and the owner of
+# the cache root in tests.
 set -eu
 
 root=${FAST_CACHE_ROOT:-/srv/fasttmp/cache}
 old_srcdest=${FAST_CACHE_OLD_SRCDEST:-/var/cache/makepkg/sources}
 login_defs=${FAST_CACHE_LOGIN_DEFS:-/etc/login.defs}
+root_uid=${FAST_CACHE_ROOT_UID:-0}
 tab=$(printf '\t')
 nl=$(printf '\nx')
 nl=${nl%x}
@@ -36,7 +41,7 @@ EOF
 }
 
 usage() {
-    echo "usage: eirikr-fast-cache-homes tmpfiles|pairs|check|prepare UID" >&2
+    echo "usage: eirikr-fast-cache-homes tmpfiles|pairs|check|ready|prepare UID" >&2
     exit 2
 }
 [ "$#" -ge 1 ] || usage
@@ -119,6 +124,16 @@ check)
 $rows
 EOF
     exit "$bad"
+    ;;
+ready)
+    uid=$(id -u)
+    udir=$root/$(id -un)
+    if [ -L "$root" ] || [ ! -d "$root" ] || [ "$(stat -c '%u %a' "$root")" != "$root_uid 755" ]; then
+        die "bad cache root: $root (want a real 0755 directory of uid $root_uid)"
+    fi
+    if [ -L "$udir" ] || [ ! -d "$udir" ] || [ "$(stat -c '%u %a' "$udir")" != "$uid 700" ]; then
+        die "bad cache directory: $udir (want a real 0700 directory of uid $uid)"
+    fi
     ;;
 prepare)
     uid=$2

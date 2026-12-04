@@ -51,9 +51,13 @@ raises the root's writes instead of lowering them.
   conditions. A plain `L` leaves an existing real directory in place and
   exits 0, so installing the package moves nothing.
 - The user unit `eirikr-fast-cache-homes.service`, enabled for every user
-  manager under `basic.target.wants`, applies that file at login when
-  `/srv/fasttmp` is mounted and the user's directory exists, then runs
-  `eirikr-fast-cache-homes check`. `check` fails the unit while any home path
+  manager under `basic.target.wants`, runs `eirikr-fast-cache-homes ready`
+  at login when `/srv/fasttmp` is mounted and the user's directory exists,
+  then applies that file and runs `eirikr-fast-cache-homes check`. `ready`
+  fails the unit, before any link is written, unless the cache root is a
+  real root-owned 0755 directory and the user's directory a real 0700
+  directory of the user: `/srv/fasttmp` is world-writable, so another user
+  could make either before the prepare unit runs. `check` fails the unit while any home path
   is not a link to its target, or a target is not a real directory of the
   user on the filesystem of the cache root. `systemctl --global mask
   eirikr-fast-cache-homes.service` turns the unit off.
@@ -88,4 +92,5 @@ only real directories and owned source entries and refuses a tab in a path,
 `check` fails until each home path links to its target and fails for a
 dangling link, a link to a file, a target that is a link and a 0755 user
 directory, and `prepare` skips system accounts and refuses a link in place of
-the user directory.
+the user directory, and `ready` refuses a cache root of another owner or
+mode and a user directory that is world-writable or a link.
