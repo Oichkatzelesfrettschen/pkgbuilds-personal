@@ -2,6 +2,9 @@
 Description=Link tool caches under the home to the fast cache root
 Documentation=file:///usr/share/doc/eirikr-fast-cache-homes/README.md
 ConditionPathIsMountPoint=/srv/fasttmp
+# System accounts with a user manager, such as the display manager's greeter,
+# keep their caches where they are.
+ConditionUser=!@system
 
 [Service]
 Type=oneshot
