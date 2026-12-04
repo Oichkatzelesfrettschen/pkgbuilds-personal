@@ -7,9 +7,10 @@ pkgdesc="Point makepkg's SRCDEST at a reboot-persistent shared source cache, on 
 arch=('any')
 url='https://man.archlinux.org/man/makepkg.conf.5'
 license=('GPL-3.0-only')
-depends=('pacman')
+depends=('pacman' 'util-linux')
+backup=('etc/makepkg.conf.d/source-cache.conf')
 source=('source-cache.conf' 'makepkg-source-cache.tmpfiles')
-sha256sums=('2661aca43706da015b211dacf3b660bf373efa53d4675edf5ee74bd5efc1ee4b'
+sha256sums=('e2ea24ac73789952e57d35c6a427ef146463f9ccc7a9c20ef62540ad09aefdd5'
             '4558a381921a7886c32ee79882f3c94cd6b36efeeb7542d9465a4108957d0274')
 
 package() {
