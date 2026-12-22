@@ -1,109 +1,106 @@
 # custom-fast-temporary-directories
 
-This package keeps large temporary workloads off RAM and the root filesystem
-without collapsing `/tmp` and `/var/tmp` into one namespace. The ext4 filesystem
-with UUID `f80f3ba8-49f9-46ae-9101-c8638f017a64` mounts at `/srv/fasttmp`.
-`/tmp` binds from `/srv/fasttmp/tmp`, while `/var/tmp` binds from
-`/srv/fasttmp/var-tmp`.
+From 2.0.0 this package keeps `/tmp` and `/var/tmp` as two directories of the
+root filesystem and keeps the fast partition for swap and cache homes. The ext4
+filesystem with UUID `f80f3ba8-49f9-46ae-9101-c8638f017a64` still mounts at
+`/srv/fasttmp` through `srv-fasttmp.mount`; the swap file of
+custom-cachyos-system-tuning and the cache homes of eirikr-fast-cache-homes
+live there.
 
-The split preserves the two interfaces defined by `file-hierarchy(7)`:
+The package name dates from 1.x, when both directories were bind mounts from
+that partition. It is kept so that `pacman -Syu` upgrades in place and the
+packages that depend on `srv-fasttmp.mount` keep their dependency.
 
-- `/tmp` is volatile and is cleared during boot.
-- `/var/tmp` survives reboot and ages entries after two days.
+## Layout
 
-Both directories are `root:root`, mode `1777`, on a filesystem mounted with
-`nosuid,nodev`. The package omits `noexec` because compilers, package tools, and
-test suites legitimately execute temporary files.
+| Path | Backing | Lifetime |
+|------|---------|----------|
+| `/tmp` | directory of the root filesystem | emptied at boot, entries aged after two days |
+| `/var/tmp` | directory of the root filesystem | survives reboot, entries aged after two days |
+| `/srv/fasttmp` | fast partition | swap file and cache homes; no temporary directory |
 
-## Migration
+The split preserves the two interfaces defined by `file-hierarchy(7)`. Both
+directories are `root:root`, mode `1777`.
 
-Build and test the package before changing the host configuration:
+- `/etc/systemd/system/tmp.mount` is a link to `/dev/null`. The mask stops
+  systemd's own `tmp.mount`, which would put a tmpfs on `/tmp` and move a
+  multi-gigabyte working set into RAM and swap.
+- The package ships no `var-tmp.mount`, so `/var/tmp` is the directory of the
+  filesystem that holds `/var`, and the boot no longer depends on a second
+  filesystem for `basic.target`'s `RequiresMountsFor=/var/tmp`.
+- `/etc/tmpfiles.d/tmp.conf` carries the boot wipe of `/tmp` and the two-day
+  aging of both directories.
 
-```sh
-makepkg --cleanbuild --syncdeps --noconfirm
-namcap PKGBUILD custom-fast-temporary-directories-*.pkg.tar.zst
-```
+## Decision record
 
-Inspect the exact legacy entries:
+Owner, 2026-12-22: "our root nvme shall have tmp. our fast nvme shall have
+swap", with bulk data that is not temporary on the SATA disk. The assignment
+gives each disk one role.
 
-```sh
-custom-fast-temporary-directories-migrate-config --check
-```
+Measured the same day with `smartctl -a` (evidence class: measurement):
 
-The first installation needs the repository copy of the migration command
-because the unowned `/etc/tmpfiles.d/tmp.conf` would otherwise collide with the
-package-owned file. Run `--apply`, install the package immediately, and reboot:
+| Disk | Role from 2.0.0 | Percentage used | Written |
+|------|-----------------|-----------------|---------|
+| Crucial P3 4 TB, QLC, DRAM-less (root) | system, `/tmp`, `/var/tmp` | 33% | 482 TB |
+| Samsung 980 PRO 2 TB, TLC | swap, cache homes | 7% | 95.2 TB |
+| Crucial MX500 1 TB, TLC, SATA | bulk data | 0% (Percent_Lifetime_Remain raw 0) | 1.49 TB |
 
-```sh
-sudo ./custom-fast-temporary-directories-migrate-config --apply
-sudo pacman -U ./custom-fast-temporary-directories-1.0.0-1-any.pkg.tar.zst
-sudo systemctl reboot
-```
+Cost of the move: the writes of `/tmp` land on the most worn of the three
+disks. In the 46 hours before the measurement the kernel counted 1.58 TB
+written to the root disk and 304 GB to the fast disk (`/proc/diskstats`), the
+latter shared between swap and the two temporary directories.
 
-`--apply` comments only the exact legacy `/tmp` and `/var/tmp` fstab entries,
-archives both `/etc/fstab` and the unowned tmpfiles override, and reserves the
-root-owned first-boot migration paths. It validates the candidate fstab before
-replacing the original. Each rename is atomic on its own filesystem, while the
-complete operation is resumable rather than globally atomic: rerunning
-`--apply` completes an interruption after either configuration file or after
-creating the recovery directory.
+Falsifier: the root disk's `Percentage Used` rising by more than one point a
+month after the move, or `/tmp` filling the root filesystem, returns the
+question to the owner. 1.1.0 restores the bind mounts.
 
-At the first boot, the preparation service moves every existing top-level entry
-from the former shared filesystem root into
-`/srv/fasttmp/legacy-shared-root`. The archive is mode `0700`, exempt from
-automatic cleanup, and remains available for explicit review. It then creates
-the separate sticky directories and records a completed layout marker.
+## Upgrade from 1.x
 
-## Rename from private-fast-temporary-directories
+1.x mounted `/tmp` from `/srv/fasttmp/tmp` and `/var/tmp` from
+`/srv/fasttmp/var-tmp` through `tmp.mount`, `var-tmp.mount` and a preparation
+service. The upgrade replaces `tmp.mount` with the mask and removes the other
+two units.
 
-Through 1.0.0 this package was named `private-fast-temporary-directories`;
-`provides`, `conflicts` and `replaces` name the former package. On a host
-that already runs the split layout, pacman removes the old package first and
-its `post_remove` only runs `systemctl daemon-reload`. systemd keeps the
-active `srv-fasttmp.mount`, `tmp.mount` and `var-tmp.mount` while their unit
-files are replaced, so `/tmp` and `/var/tmp` stay mounted. `pre_install`
-accepts the live split layout with a `complete` marker and skips the
-first-install checks. `post_install` starts
-`custom-fast-temporary-directories-prepare.service`, which renames
-`/srv/fasttmp/.private-fast-temporary-directories-layout` to
-`.custom-fast-temporary-directories-layout` and re-asserts the directory
-modes. The same adoption runs at boot before `tmp.mount`, so the marker
-rename never leaves `tmp.mount` without its preparation service. The former
-`private-fast-temporary-directories-prepare.service` stays loaded as a
-not-found unit until reboot and is not stopped. The test-environment variables
-are now `CUSTOM_FAST_TEMPORARY_DIRECTORIES_*`.
-
-Install with `pacman -U` and answer `y` to the conflict question;
-`--noconfirm` aborts it. Run `custom-fast-temporary-directories-verify` after
-the install and again after the next boot.
+- **Install directly before a planned reboot.** The new layout begins at that
+  boot. (hypothesis: systemd leaves the two active bind mounts in place when
+  their unit files are masked or removed, as it did for the unit replacement
+  of the 1.1.0 rename; the cheapest test is `findmnt /tmp` right after the
+  upgrade.) Processes that hold files under the old mounts keep them until
+  they exit or the host reboots.
+- At the first boot `systemd-tmpfiles` removes `/srv/fasttmp/tmp`, which held
+  volatile data only.
+- `/srv/fasttmp/var-tmp` stays. Copy entries that must survive to `/var/tmp`
+  after the reboot, then remove the directory.
+- `/srv/fasttmp/legacy-shared-root` and the layout marker of the 1.x migration
+  stay until an administrator removes them.
+- The directories `/tmp` and `/var/tmp` of the root filesystem were hidden
+  under the bind mounts. The boot wipe empties the first, and the aging rule
+  covers the second.
 
 ## Verification
 
-After reboot, run:
+After the reboot, run:
 
 ```sh
-sudo custom-fast-temporary-directories-verify
-systemctl status srv-fasttmp.mount \
-  custom-fast-temporary-directories-prepare.service tmp.mount var-tmp.mount
+custom-fast-temporary-directories-verify
 findmnt -T /tmp
 findmnt -T /var/tmp
+systemctl is-enabled tmp.mount
 ```
 
-The verifier requires distinct inode identities, the expected bind sources,
-mode `1777`, active units, and the effective cleanup policy.
+The verifier requires that both directories sit on the root mount with
+distinct inodes and mode `1777`, that `tmp.mount` reads `masked`, that neither
+retired mount is active, that `srv-fasttmp.mount` is active, and that the
+effective cleanup policy holds both rules. Between the upgrade and the reboot
+it fails on the live bind mounts, by design.
 
 To test reboot persistence, create uniquely named files in both paths, reboot,
 and confirm that the `/tmp` file is absent while the `/var/tmp` file remains.
 
 ## Recovery
 
-The package does not delete the migration backups or the recovery archive.
-If the new topology fails before login, boot the fallback entry, restore the
-recorded `/etc/fstab.pre-custom-fast-temporary-directories-*` file (named
-`/etc/fstab.pre-private-fast-temporary-directories-*` when the former package
-name ran the migration) only when
-returning deliberately to the shared-root layout, remove or rename the
-package-owned mount units, run `systemctl daemon-reload`, and mount the legacy
-entries. Removing the package without restoring fstab selects systemd's tmpfs
-`/tmp` and the root filesystem's `/var/tmp`. The shared-root content remains in
-`/srv/fasttmp/legacy-shared-root` until an administrator explicitly removes it.
+Both directories live on the root filesystem, so a boot that reaches the root
+filesystem has them. To return to the bind mounts, install 1.1.0 and reboot;
+its preparation service recreates the two directories on `/srv/fasttmp`.
+Removing the package without a replacement removes the mask, and systemd's
+tmpfs `/tmp` returns at the next boot.
