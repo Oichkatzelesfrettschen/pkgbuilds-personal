@@ -224,6 +224,19 @@ window, not before.
   loop tier found that it places a FUSE daemon, the OpenCL runtime and the GPU driver in
   the reclaim path, and that a GPU reset loses every page on it.
 
+## Decision (owner, 2026-12-22): one role per disk
+
+- **`/tmp` and `/var/tmp` move to the root filesystem**, the fast partition keeps swap and the
+  cache homes, and bulk data that is not temporary goes to the MX500. Owner, 2026-12-22: "our
+  root nvme shall have tmp. our fast nvme shall have swap". custom-fast-temporary-directories
+  2.0.0 carries the change and its README the measurements of that day: P3 33% used and 482 TB
+  written, 980 PRO 7% and 95.2 TB, MX500 0% and 1.49 TB.
+- This reverses the placement of the rows for `/` and `/tmp, /var/tmp` in the table below, which
+  stays as the record of the 2026-11-29 layout. The move puts the writes of `/tmp` on the most
+  worn disk; the falsifier in the package README names the reading that returns the question to
+  the owner.
+- The 16 GiB spill swap file on the MX500 (owner, 2026-11-29) is unchanged.
+
 ## Cache and build-tree homes
 
 | Home | Device | Free | Write endurance position | Fit |
