@@ -7,10 +7,15 @@ arch=('any')
 url="https://github.com/oaich/custom-fast-temporary-directories"
 license=('GPL-3.0-only')
 depends=('bash' 'coreutils' 'findutils' 'systemd' 'util-linux')
+checkdepends=('shellcheck')
 # Named private-fast-temporary-directories through 1.0.0.
 provides=('private-fast-temporary-directories')
 conflicts=('private-fast-temporary-directories')
 replaces=('private-fast-temporary-directories')
+# etc/systemd/system/tmp.mount stays out of backup=(): as a backup entry, a
+# tmp.mount of 1.x that was edited on the host would be kept and the mask
+# would land beside it as .pacnew, which leaves the bind mount of /tmp in
+# force. The verifier reads the mask state.
 backup=(
   'etc/tmpfiles.d/tmp.conf'
 )
@@ -27,7 +32,7 @@ sha256sums=('b65f0505c22e75a1d9aee4555e06fe1c3d30b5a31c25880f4df00a754d9e1103'
             'dbaad579d6d484920a7ae883d7cb829b4cd9e615b0892f7c12d643669b07952b'
             '5837bdfedbc24dac1a9abff45b396aea3bbeea955f1d1523e37a2debe955e792'
             '20369a4cfd4b5f65aebba1567552e8387fda238e9578e4d48a4ec23a053636b8'
-            'c7b923cce46edc6b7ceaa7a0614cabad0bc2f62aedbac4a8db4f0eb4762461ea'
+            'cfa2669f29e4711edb467d835edb3e0b6ffa6fc6d1d96f9884f64e7c27ce9e5e'
             '6bcd669f418b76c31bfa31324306fef6ccf71334cd1d2c0243ae7ef69e49c66b'
             'a985d8c06794f25b86ead9e8e4c790ba42f2f140c72d630522fcd4768dc64487')
 install='custom-fast-temporary-directories.install'
@@ -52,6 +57,13 @@ check() {
 package() {
   install -Dm644 srv-fasttmp.mount \
     "${pkgdir}/usr/lib/systemd/system/srv-fasttmp.mount"
+  # 1.x started this mount through tmp.mount's requirement chain. The link
+  # starts it at boot as a Wants= of local-fs.target, so a missing fast
+  # partition fails this mount alone and the boot goes on. A link under
+  # /usr/lib has no disable; systemctl mask srv-fasttmp.mount turns it off.
+  install -d -m755 "${pkgdir}/usr/lib/systemd/system/local-fs.target.wants"
+  ln -s ../srv-fasttmp.mount \
+    "${pkgdir}/usr/lib/systemd/system/local-fs.target.wants/srv-fasttmp.mount"
   install -Dm644 tmp.conf \
     "${pkgdir}/etc/tmpfiles.d/tmp.conf"
 

@@ -3,7 +3,8 @@
 From 2.0.0 this package keeps `/tmp` and `/var/tmp` as two directories of the
 root filesystem and keeps the fast partition for swap and cache homes. The ext4
 filesystem with UUID `f80f3ba8-49f9-46ae-9101-c8638f017a64` still mounts at
-`/srv/fasttmp` through `srv-fasttmp.mount`; the swap file of
+`/srv/fasttmp` through `srv-fasttmp.mount`, started at boot by a link in
+`local-fs.target.wants`; the swap file of
 custom-cachyos-system-tuning and the cache homes of eirikr-fast-cache-homes
 live there.
 
@@ -73,6 +74,9 @@ two units.
   `tmp.conf` would survive a downgrade to 1.x as an edited backup file and
   delete the live source of `/tmp`. After the reboot, copy entries of
   `var-tmp` that must survive to `/var/tmp`, then remove both directories.
+- A `/etc/tmpfiles.d/tmp.conf` that was edited on the host is kept, and the
+  2.0.0 file lands beside it as `tmp.conf.pacnew`. Merge the two before the
+  reboot; the verifier reads the two cleanup rules from the effective policy.
 - `/srv/fasttmp/legacy-shared-root` and the layout marker of the 1.x migration
   stay until an administrator removes them.
 - The directories `/tmp` and `/var/tmp` of the root filesystem were hidden

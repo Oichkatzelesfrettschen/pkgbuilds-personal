@@ -6,6 +6,7 @@ pkgbase = custom-fast-temporary-directories
 	install = custom-fast-temporary-directories.install
 	arch = any
 	license = GPL-3.0-only
+	checkdepends = shellcheck
 	depends = bash
 	depends = coreutils
 	depends = findutils
@@ -26,7 +27,7 @@ pkgbase = custom-fast-temporary-directories
 	sha256sums = dbaad579d6d484920a7ae883d7cb829b4cd9e615b0892f7c12d643669b07952b
 	sha256sums = 5837bdfedbc24dac1a9abff45b396aea3bbeea955f1d1523e37a2debe955e792
 	sha256sums = 20369a4cfd4b5f65aebba1567552e8387fda238e9578e4d48a4ec23a053636b8
-	sha256sums = c7b923cce46edc6b7ceaa7a0614cabad0bc2f62aedbac4a8db4f0eb4762461ea
+	sha256sums = cfa2669f29e4711edb467d835edb3e0b6ffa6fc6d1d96f9884f64e7c27ce9e5e
 	sha256sums = 6bcd669f418b76c31bfa31324306fef6ccf71334cd1d2c0243ae7ef69e49c66b
 	sha256sums = a985d8c06794f25b86ead9e8e4c790ba42f2f140c72d630522fcd4768dc64487
 
