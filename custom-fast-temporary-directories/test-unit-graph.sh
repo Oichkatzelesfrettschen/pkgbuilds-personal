@@ -23,7 +23,9 @@ install -Dm644 \
   "${package_root}/var-tmp.mount" \
   "${fixture_root}/usr/lib/systemd/system/"
 
-systemd-analyze verify --root="${fixture_root}" \
+# --man=no: the Documentation= lines name a man page, and a build container
+# carries no man.
+systemd-analyze verify --man=no --root="${fixture_root}" \
   srv-fasttmp.mount \
   tmp.mount \
   var-tmp.mount

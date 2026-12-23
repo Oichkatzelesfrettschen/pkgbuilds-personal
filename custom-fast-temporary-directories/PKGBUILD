@@ -34,7 +34,7 @@ sha256sums=('b65f0505c22e75a1d9aee4555e06fe1c3d30b5a31c25880f4df00a754d9e1103'
             '0db5bc541f536cec85c4e6179d507ed490903051bc956ffbbcb68e98cdd8a09e'
             '077d3ada3dbf9d4e9b61c918c889db2b351cdd9f27da00a7f9a7d05c9a4b12b8'
             'e272400a24c86b8ad3e4e1b42814f64f306a6763731f4d7c24d24382ffc9b6e9'
-            '4e907db5b0ee9437ae17574eefe4a53b9646385d3e060aa73c3ebec097915b6d'
+            '80f20eabc1d968e92aa82811538113e9cbbd611b4b7f2dda7a5bd70e98ff5303'
             'a57f28c39e26b25a203fd86255de9359445db042123fe24c6a1dcf864937bb4d')
 install='custom-fast-temporary-directories.install'
 
