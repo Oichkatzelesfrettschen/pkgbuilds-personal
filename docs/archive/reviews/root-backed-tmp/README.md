@@ -41,3 +41,10 @@ the session ran the tests and the checksums.
 - `pacman -Qkk custom-fast-temporary-directories` on the target host: 23 files, 0 altered, so S2 does not arise there.
 - `findmnt -no OPTIONS /` on the target host: `rw,noatime,commit=60`.
 - Not run: the install and the reboot, which wait for the owner's approval of that run.
+
+## Hosted round
+
+One Codex round on head `19c7f0e` (requested 2026-12-23T00:23Z): no findings, receipt comment at 00:25Z. CI on
+that head: build, scrub-check, shellcheck and srcinfo passed. The build job's first two runs failed and were
+fixed before the round: the missing `checkdepends` (S1), and `systemd-analyze verify` looking up a man page the
+container lacks (`--man=no` in `test-unit-graph.sh`).
