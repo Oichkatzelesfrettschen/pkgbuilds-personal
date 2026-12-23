@@ -11,22 +11,42 @@ trap cleanup EXIT
 stub_directory=${fixture_root}/bin
 mkdir -p -- "${stub_directory}"
 
-# VERIFY_LAYOUT=root is the layout after the reboot; any other value is the 1.x
-# layout that stays live between the upgrade and the reboot.
+# VERIFY_LAYOUT: root is the 2.x layout after the reboot, fast the 1.x bind
+# mounts that stay live between the upgrade and the reboot, tmpfs systemd's own
+# tmp.mount. VERIFY_OPTIONS overrides the mount options of both directories.
 cat >"${stub_directory}/findmnt" <<'EOF'
 #!/usr/bin/env bash
+fast=f80f3ba8-49f9-46ae-9101-c8638f017a64
+root=11111111-2222-3333-4444-555555555555
+layout=${VERIFY_LAYOUT:-root}
 case "$*" in
-  *UUID*) printf '%s\n' f80f3ba8-49f9-46ae-9101-c8638f017a64 ;;
-  *TARGET*'/var/tmp')
-    if [[ ${VERIFY_LAYOUT:-bind} == root ]]; then printf '/\n'; else printf '/var/tmp\n'; fi ;;
-  *TARGET*'/tmp')
-    if [[ ${VERIFY_LAYOUT:-bind} == root ]]; then printf '/\n'; else printf '/tmp\n'; fi ;;
+  '-no UUID -T /srv/fasttmp') printf '%s\n' "${fast}" ;;
+  '-no UUID /') printf '%s\n' "${root}" ;;
+  '-no UUID -T /tmp')
+    case ${layout} in root) printf '%s\n' "${root}" ;; fast) printf '%s\n' "${fast}" ;; *) printf '\n' ;; esac ;;
+  '-no UUID -T /var/tmp')
+    if [[ ${layout} == fast ]]; then printf '%s\n' "${fast}"; else printf '%s\n' "${root}"; fi ;;
+  '-no TARGET -T /tmp') printf '/tmp\n' ;;
+  '-no TARGET -T /var/tmp') printf '/var/tmp\n' ;;
+  '-no FSROOT -T /tmp')
+    case ${layout} in
+      root) printf '/var/lib/custom-fast-temporary-directories/tmp\n' ;;
+      fast) printf '/tmp\n' ;;
+      *) printf '/\n' ;;
+    esac ;;
+  '-no FSROOT -T /var/tmp')
+    if [[ ${layout} == fast ]]; then printf '/var-tmp\n'
+    else printf '/var/lib/custom-fast-temporary-directories/var-tmp\n'; fi ;;
+  '-no OPTIONS -T /tmp'|'-no OPTIONS -T /var/tmp')
+    printf '%s\n' "${VERIFY_OPTIONS:-rw,nosuid,nodev,relatime}" ;;
   *) exit 1 ;;
 esac
 EOF
 cat >"${stub_directory}/stat" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
+  *'%a %U:%G'*'/var/lib/custom-fast-temporary-directories')
+    printf '%s\n' "${VERIFY_SOURCE_PARENT:-700 root:root}" ;;
   *'%a %U:%G'*'/var/tmp') printf '%s\n' '1777 root:root' ;;
   *'%a %U:%G'*'/tmp') printf '%s\n' '1777 root:root' ;;
   *'%D:%i'*'/var/tmp') printf '%s\n' '1:11' ;;
@@ -36,19 +56,10 @@ esac
 EOF
 cat >"${stub_directory}/systemctl" <<'EOF'
 #!/usr/bin/env bash
-case "$*" in
-  'is-enabled tmp.mount')
-    printf '%s\n' "${VERIFY_TMP_MOUNT_STATE:-masked}"
-    exit 1 ;;
-  'is-active --quiet srv-fasttmp.mount') exit 0 ;;
-  'is-active tmp.mount'|'is-active var-tmp.mount')
-    if [[ ${VERIFY_SYSTEMCTL_BROKEN:-0} == 1 ]]; then exit 1; fi
-    if [[ ${VERIFY_LAYOUT:-bind} == root ]]; then
-      printf 'inactive\n'; exit 3
-    fi
-    printf 'active\n'; exit 0 ;;
-  *) exit 1 ;;
-esac
+if [[ ${VERIFY_INACTIVE_UNIT:-} != '' && $* == *"${VERIFY_INACTIVE_UNIT}"* ]]; then
+  exit 3
+fi
+exit 0
 EOF
 cat >"${stub_directory}/systemd-tmpfiles" <<'EOF'
 #!/usr/bin/env bash
@@ -63,42 +74,62 @@ run_verifier() {
     bash "${script_directory}/custom-fast-temporary-directories-verify"
 }
 
-# Known-bad: the 1.x bind mounts are still live, as between upgrade and reboot.
-failure_output=${fixture_root}/failure-output
-if VERIFY_LAYOUT=bind run_verifier >"${failure_output}" 2>&1; then
-  printf 'test-verifier: live bind layout incorrectly passed\n' >&2
-  exit 1
-fi
-grep -Fq 'FAIL: /tmp mount point: expected /, got /tmp' "${failure_output}"
-grep -Fq 'FAIL: /var/tmp mount point: expected /, got /var/tmp' "${failure_output}"
-grep -Fq 'FAIL: retired mount tmp.mount: expected inactive, got active' "${failure_output}"
-grep -Fq 'FAIL: retired mount var-tmp.mount: expected inactive, got active' "${failure_output}"
-grep -Fq 'verify: 4 checks failed' "${failure_output}"
+# expect_failure NAME COUNT LINE...: the verifier fails with COUNT checks and
+# prints every LINE.
+expect_failure() {
+  local name=$1
+  local count=$2
+  shift 2
+  local output=${fixture_root}/${name}-output
 
-# Known-bad: root-backed directories with tmp.mount left unmasked, which lets
-# systemd's tmpfs unit cover /tmp at the next boot.
-unmasked_output=${fixture_root}/unmasked-output
-if VERIFY_LAYOUT=root VERIFY_TMP_MOUNT_STATE=static run_verifier \
-     >"${unmasked_output}" 2>&1; then
-  printf 'test-verifier: unmasked tmp.mount incorrectly passed\n' >&2
-  exit 1
-fi
-grep -Fq 'FAIL: tmp.mount enablement: expected masked, got static' "${unmasked_output}"
-grep -Fq 'verify: 1 checks failed' "${unmasked_output}"
+  if run_verifier >"${output}" 2>&1; then
+    printf 'test-verifier: %s fixture incorrectly passed\n' "${name}" >&2
+    exit 1
+  fi
+  local line
+  for line in "$@"; do
+    if ! grep -Fq -- "${line}" "${output}"; then
+      printf 'test-verifier: %s fixture lacks: %s\n' "${name}" "${line}" >&2
+      cat "${output}" >&2
+      exit 1
+    fi
+  done
+  grep -Fxq "verify: ${count} checks failed" "${output}" || {
+    printf 'test-verifier: %s fixture has another failure count\n' "${name}" >&2
+    cat "${output}" >&2
+    exit 1
+  }
+}
 
-# Known-bad: the state probe of the retired mounts cannot run and prints
-# nothing, which must not read as inactive.
-broken_output=${fixture_root}/broken-output
-if VERIFY_LAYOUT=root VERIFY_SYSTEMCTL_BROKEN=1 run_verifier \
-     >"${broken_output}" 2>&1; then
-  printf 'test-verifier: failed state probe incorrectly passed\n' >&2
-  exit 1
-fi
-grep -Fq 'FAIL: retired mount tmp.mount: expected inactive, got ' "${broken_output}"
-grep -Fq 'verify: 2 checks failed' "${broken_output}"
+# Known-bad: the 1.x bind mounts from the fast partition are still live.
+VERIFY_LAYOUT=fast expect_failure fast 4 \
+  'FAIL: /tmp UUID: expected 11111111-2222-3333-4444-555555555555, got f80f3ba8-49f9-46ae-9101-c8638f017a64' \
+  'FAIL: /tmp filesystem root: expected /var/lib/custom-fast-temporary-directories/tmp, got /tmp' \
+  'FAIL: /var/tmp UUID' \
+  'FAIL: /var/tmp filesystem root'
 
-# Known-good: root-backed directories and a masked tmp.mount.
-VERIFY_LAYOUT=root run_verifier >"${fixture_root}/success-output"
+# Known-bad: systemd's tmpfs covers /tmp.
+VERIFY_LAYOUT=tmpfs expect_failure tmpfs 2 \
+  'FAIL: /tmp UUID: expected 11111111-2222-3333-4444-555555555555, got ' \
+  'FAIL: /tmp filesystem root: expected /var/lib/custom-fast-temporary-directories/tmp, got /'
+
+# Known-bad: the binds carry the root filesystem's own options.
+VERIFY_OPTIONS=rw,noatime expect_failure options 6 \
+  'FAIL: /tmp lacks nosuid: rw,noatime' \
+  'FAIL: /tmp lacks nodev: rw,noatime' \
+  'FAIL: /tmp lacks relatime: rw,noatime' \
+  'FAIL: /var/tmp lacks nosuid: rw,noatime'
+
+# Known-bad: one unit is inactive while the mount table reads as expected.
+VERIFY_INACTIVE_UNIT=var-tmp.mount expect_failure unit 1 \
+  'FAIL: unit is inactive: var-tmp.mount'
+
+# Known-bad: the source directories are reachable beside the binds.
+VERIFY_SOURCE_PARENT='755 root:root' expect_failure parent 1 \
+  'FAIL: bind source parent mode and owner: expected 700 root:root, got 755 root:root'
+
+# Known-good: both binds from the root filesystem with the three options.
+run_verifier >"${fixture_root}/success-output"
 grep -Fq 'verify: all checks passed' "${fixture_root}/success-output"
 
-printf 'test-verifier: known-good, live-bind, unmasked and failed-probe fixtures passed\n'
+printf 'test-verifier: known-good and five known-bad fixtures passed\n'

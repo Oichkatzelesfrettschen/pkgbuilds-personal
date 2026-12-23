@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Checks the units this package still ships and that none of the retired ones
-# returned. package() asserts the installed mask of tmp.mount.
+# Checks the unit files this package ships: their syntax and dependency graph,
+# the root-filesystem sources of the two binds, and the options each carries.
 script_directory=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 package_root=${script_directory}
 
@@ -12,24 +12,34 @@ cleanup() {
 }
 trap cleanup EXIT
 
-install -d -m755 "${fixture_root}/usr/lib/systemd/system"
+install -d -m755 \
+  "${fixture_root}/etc/systemd/system" \
+  "${fixture_root}/usr/lib/systemd/system"
+install -Dm644 \
+  "${package_root}/tmp.mount" \
+  "${fixture_root}/etc/systemd/system/"
 install -Dm644 \
   "${package_root}/srv-fasttmp.mount" \
+  "${package_root}/var-tmp.mount" \
   "${fixture_root}/usr/lib/systemd/system/"
 
-systemd-analyze verify --root="${fixture_root}" srv-fasttmp.mount
+systemd-analyze verify --root="${fixture_root}" \
+  srv-fasttmp.mount \
+  tmp.mount \
+  var-tmp.mount
 
-# No unit of this package may bind over /tmp or /var/tmp again.
-if grep -Elq '^Where=/(var/)?tmp$' "${package_root}"/*.mount; then
-  printf 'test-unit-graph: a mount unit still targets /tmp or /var/tmp\n' >&2
-  exit 1
-fi
-for retired in var-tmp.mount tmp.mount \
-    custom-fast-temporary-directories-prepare.service; do
-  if [[ -e ${package_root}/${retired} ]]; then
-    printf 'test-unit-graph: retired unit is still a source: %s\n' "${retired}" >&2
+grep -Fxq 'What=/var/lib/custom-fast-temporary-directories/tmp' \
+  "${package_root}/tmp.mount"
+grep -Fxq 'What=/var/lib/custom-fast-temporary-directories/var-tmp' \
+  "${package_root}/var-tmp.mount"
+for unit in tmp.mount var-tmp.mount; do
+  grep -Fxq 'Options=bind,nosuid,nodev,relatime' "${package_root}/${unit}"
+  # A bind whose source needs the fast partition would bring back the 1.x
+  # dependency of basic.target on a second filesystem.
+  if grep -Eq 'fasttmp|prepare' "${package_root}/${unit}"; then
+    printf 'test-unit-graph: %s still refers to the fast partition\n' "${unit}" >&2
     exit 1
   fi
 done
 
-printf 'test-unit-graph: unit validation passed\n'
+printf 'test-unit-graph: systemd dependency validation passed\n'

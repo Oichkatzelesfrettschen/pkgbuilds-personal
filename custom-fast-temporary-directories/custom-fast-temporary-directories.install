@@ -2,8 +2,8 @@
 
 _reboot_notice() {
     cat <<'EOF'
-==> custom-fast-temporary-directories 2.x keeps /tmp and /var/tmp as
-==> directories of the root filesystem and masks tmp.mount.
+==> custom-fast-temporary-directories 2.x binds /tmp and /var/tmp from
+==> /var/lib/custom-fast-temporary-directories on the root filesystem.
 ==> A host upgraded from 1.x keeps its bind mounts from /srv/fasttmp until the
 ==> next reboot: systemd leaves an active mount in place when its unit file is
 ==> replaced. Install directly before a planned reboot, then run
@@ -27,7 +27,8 @@ post_remove() {
 
     cat <<'EOF'
 ==> custom-fast-temporary-directories removed.
-==> With the mask of tmp.mount gone, systemd's own tmp.mount provides a
-==> tmpfs-backed /tmp at the next boot; /var/tmp stays on the root filesystem.
+==> The systemd defaults provide a tmpfs-backed /tmp and the root filesystem's
+==> own /var/tmp at the next boot. /var/lib/custom-fast-temporary-directories
+==> keeps what /var/tmp held.
 EOF
 }

@@ -2,7 +2,7 @@
 pkgname=custom-fast-temporary-directories
 pkgver=2.0.0
 pkgrel=1
-pkgdesc="Root-backed /tmp and /var/tmp with the fast partition kept for swap and cache homes"
+pkgdesc="Root-backed /tmp and /var/tmp binds with the fast partition kept for swap and cache homes"
 arch=('any')
 url="https://github.com/oaich/custom-fast-temporary-directories"
 license=('GPL-3.0-only')
@@ -12,15 +12,14 @@ checkdepends=('shellcheck')
 provides=('private-fast-temporary-directories')
 conflicts=('private-fast-temporary-directories')
 replaces=('private-fast-temporary-directories')
-# etc/systemd/system/tmp.mount stays out of backup=(): as a backup entry, a
-# tmp.mount of 1.x that was edited on the host would be kept and the mask
-# would land beside it as .pacnew, which leaves the bind mount of /tmp in
-# force. The verifier reads the mask state.
 backup=(
+  'etc/systemd/system/tmp.mount'
   'etc/tmpfiles.d/tmp.conf'
 )
 source=(
   'srv-fasttmp.mount'
+  'tmp.mount'
+  'var-tmp.mount'
   'tmp.conf'
   'custom-fast-temporary-directories-verify'
   'custom-fast-temporary-directories.install'
@@ -29,12 +28,14 @@ source=(
   'test-verifier.sh'
 )
 sha256sums=('b65f0505c22e75a1d9aee4555e06fe1c3d30b5a31c25880f4df00a754d9e1103'
-            'dbaad579d6d484920a7ae883d7cb829b4cd9e615b0892f7c12d643669b07952b'
-            '5837bdfedbc24dac1a9abff45b396aea3bbeea955f1d1523e37a2debe955e792'
-            '20369a4cfd4b5f65aebba1567552e8387fda238e9578e4d48a4ec23a053636b8'
-            'cfa2669f29e4711edb467d835edb3e0b6ffa6fc6d1d96f9884f64e7c27ce9e5e'
-            '6bcd669f418b76c31bfa31324306fef6ccf71334cd1d2c0243ae7ef69e49c66b'
-            'a985d8c06794f25b86ead9e8e4c790ba42f2f140c72d630522fcd4768dc64487')
+            '5dea4ab677c0727f4e69364aa8ba61a1187ca2e5bc17a24e880a9534ae28396d'
+            '71811653fc51720d8b849ffe77decaddc9f0e5e0a88a082bb368e3e409a3b3bd'
+            'e9f6c85d20b12d43110ab019667cd7bf5889f644e1a60cf111287b0f6d23fd27'
+            '0db5bc541f536cec85c4e6179d507ed490903051bc956ffbbcb68e98cdd8a09e'
+            '077d3ada3dbf9d4e9b61c918c889db2b351cdd9f27da00a7f9a7d05c9a4b12b8'
+            'e272400a24c86b8ad3e4e1b42814f64f306a6763731f4d7c24d24382ffc9b6e9'
+            '4e907db5b0ee9437ae17574eefe4a53b9646385d3e060aa73c3ebec097915b6d'
+            'a57f28c39e26b25a203fd86255de9359445db042123fe24c6a1dcf864937bb4d')
 install='custom-fast-temporary-directories.install'
 
 check() {
@@ -67,11 +68,19 @@ package() {
   install -Dm644 tmp.conf \
     "${pkgdir}/etc/tmpfiles.d/tmp.conf"
 
-  # The mask of tmp.mount: without it systemd's own unit mounts a tmpfs on
-  # /tmp. A link to /dev/null is the form systemctl mask writes.
-  install -d -m755 "${pkgdir}/etc/systemd/system"
-  ln -s /dev/null "${pkgdir}/etc/systemd/system/tmp.mount"
-  [[ $(readlink -- "${pkgdir}/etc/systemd/system/tmp.mount") == /dev/null ]]
+  # tmp.mount sits under /etc because systemd owns the unit of that name
+  # under /usr/lib; the copy in /etc overrides the tmpfs unit.
+  install -Dm644 tmp.mount \
+    "${pkgdir}/etc/systemd/system/tmp.mount"
+  install -Dm644 var-tmp.mount \
+    "${pkgdir}/usr/lib/systemd/system/var-tmp.mount"
+  # The bind sources ship with the package, so both exist before any unit runs.
+  # Their parent is closed to other users: a path to a source that skips the
+  # bind would skip its nosuid and nodev as well.
+  install -d -m700 "${pkgdir}/var/lib/custom-fast-temporary-directories"
+  install -d -m1777 \
+    "${pkgdir}/var/lib/custom-fast-temporary-directories/tmp" \
+    "${pkgdir}/var/lib/custom-fast-temporary-directories/var-tmp"
 
   install -Dm755 custom-fast-temporary-directories-verify \
     "${pkgdir}/usr/bin/custom-fast-temporary-directories-verify"
