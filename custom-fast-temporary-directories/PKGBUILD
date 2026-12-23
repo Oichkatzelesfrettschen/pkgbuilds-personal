@@ -23,13 +23,13 @@ source=(
   'test-unit-graph.sh'
   'test-verifier.sh'
 )
-sha256sums=('9a842bc4d06af778b1fdf3c2d377ff2eca0d61a8308978781471c6e3c4e7406d'
-            '805d74ef0621e8e228b12107820578329a8bcb4e3c5c256dafaa979a459cc0bd'
-            'ebeabf66560db00204e6c3bdd153f2fc8a2021f65f2ade8bd7c5f51358e19387'
-            '86c66cbca5a8b990abf4ea9c41fdf64ab86f9ec62d1cc7d9f10b8ea1ea7a1d0b'
-            'dd289663a06136f1778563c335a671e14c7e2144be6277b17b2a3b52e99517d0'
+sha256sums=('b65f0505c22e75a1d9aee4555e06fe1c3d30b5a31c25880f4df00a754d9e1103'
+            'dbaad579d6d484920a7ae883d7cb829b4cd9e615b0892f7c12d643669b07952b'
+            '5837bdfedbc24dac1a9abff45b396aea3bbeea955f1d1523e37a2debe955e792'
+            '20369a4cfd4b5f65aebba1567552e8387fda238e9578e4d48a4ec23a053636b8'
+            'c7b923cce46edc6b7ceaa7a0614cabad0bc2f62aedbac4a8db4f0eb4762461ea'
             '6bcd669f418b76c31bfa31324306fef6ccf71334cd1d2c0243ae7ef69e49c66b'
-            'f2fd8d5adbf8496ee704776fd12b9d9c34e38e471c42584f2cac7ef2725f08a7')
+            'a985d8c06794f25b86ead9e8e4c790ba42f2f140c72d630522fcd4768dc64487')
 install='custom-fast-temporary-directories.install'
 
 check() {

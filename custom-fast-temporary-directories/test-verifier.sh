@@ -41,8 +41,12 @@ case "$*" in
     printf '%s\n' "${VERIFY_TMP_MOUNT_STATE:-masked}"
     exit 1 ;;
   'is-active --quiet srv-fasttmp.mount') exit 0 ;;
-  'is-active --quiet tmp.mount'|'is-active --quiet var-tmp.mount')
-    if [[ ${VERIFY_LAYOUT:-bind} == root ]]; then exit 3; else exit 0; fi ;;
+  'is-active tmp.mount'|'is-active var-tmp.mount')
+    if [[ ${VERIFY_SYSTEMCTL_BROKEN:-0} == 1 ]]; then exit 1; fi
+    if [[ ${VERIFY_LAYOUT:-bind} == root ]]; then
+      printf 'inactive\n'; exit 3
+    fi
+    printf 'active\n'; exit 0 ;;
   *) exit 1 ;;
 esac
 EOF
@@ -67,8 +71,8 @@ if VERIFY_LAYOUT=bind run_verifier >"${failure_output}" 2>&1; then
 fi
 grep -Fq 'FAIL: /tmp mount point: expected /, got /tmp' "${failure_output}"
 grep -Fq 'FAIL: /var/tmp mount point: expected /, got /var/tmp' "${failure_output}"
-grep -Fq 'FAIL: retired mount is still active until reboot: tmp.mount' "${failure_output}"
-grep -Fq 'FAIL: retired mount is still active until reboot: var-tmp.mount' "${failure_output}"
+grep -Fq 'FAIL: retired mount tmp.mount: expected inactive, got active' "${failure_output}"
+grep -Fq 'FAIL: retired mount var-tmp.mount: expected inactive, got active' "${failure_output}"
 grep -Fq 'verify: 4 checks failed' "${failure_output}"
 
 # Known-bad: root-backed directories with tmp.mount left unmasked, which lets
@@ -82,8 +86,19 @@ fi
 grep -Fq 'FAIL: tmp.mount enablement: expected masked, got static' "${unmasked_output}"
 grep -Fq 'verify: 1 checks failed' "${unmasked_output}"
 
+# Known-bad: the state probe of the retired mounts cannot run and prints
+# nothing, which must not read as inactive.
+broken_output=${fixture_root}/broken-output
+if VERIFY_LAYOUT=root VERIFY_SYSTEMCTL_BROKEN=1 run_verifier \
+     >"${broken_output}" 2>&1; then
+  printf 'test-verifier: failed state probe incorrectly passed\n' >&2
+  exit 1
+fi
+grep -Fq 'FAIL: retired mount tmp.mount: expected inactive, got ' "${broken_output}"
+grep -Fq 'verify: 2 checks failed' "${broken_output}"
+
 # Known-good: root-backed directories and a masked tmp.mount.
 VERIFY_LAYOUT=root run_verifier >"${fixture_root}/success-output"
 grep -Fq 'verify: all checks passed' "${fixture_root}/success-output"
 
-printf 'test-verifier: known-good, live-bind and unmasked fixtures passed\n'
+printf 'test-verifier: known-good, live-bind, unmasked and failed-probe fixtures passed\n'

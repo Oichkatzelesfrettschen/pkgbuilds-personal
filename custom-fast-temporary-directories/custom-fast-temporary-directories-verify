@@ -79,14 +79,11 @@ fi
 tmp_mount_state=$(systemctl is-enabled tmp.mount 2>/dev/null || true)
 check_equal 'tmp.mount enablement' 'masked' "${tmp_mount_state}"
 
+# systemctl is-active exits nonzero for every state but active, so only the
+# word inactive counts: a probe that cannot run prints something else or nothing.
 for retired_unit in tmp.mount var-tmp.mount; do
-  if systemctl is-active --quiet "${retired_unit}"; then
-    printf 'FAIL: retired mount is still active until reboot: %s\n' \
-      "${retired_unit}" >&2
-    (( failure_count += 1 ))
-  else
-    printf 'PASS: retired mount is inactive: %s\n' "${retired_unit}"
-  fi
+  retired_state=$(systemctl is-active "${retired_unit}" 2>/dev/null || true)
+  check_equal "retired mount ${retired_unit}" 'inactive' "${retired_state}"
 done
 
 if ! tmpfiles_configuration=$(systemd-tmpfiles --cat-config 2>/dev/null); then

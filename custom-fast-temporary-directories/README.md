@@ -29,7 +29,9 @@ directories are `root:root`, mode `1777`.
   filesystem that holds `/var`, and the boot no longer depends on a second
   filesystem for `basic.target`'s `RequiresMountsFor=/var/tmp`.
 - `/etc/tmpfiles.d/tmp.conf` carries the boot wipe of `/tmp` and the two-day
-  aging of both directories.
+  aging of both directories. Entries that sat in the root filesystem's own
+  `/var/tmp` under the former mount reappear at the first boot and age out by
+  the same rule.
 
 ## Decision record
 
@@ -67,10 +69,10 @@ two units.
   of the 1.1.0 rename; the cheapest test is `findmnt /tmp` right after the
   upgrade.) Processes that hold files under the old mounts keep them until
   they exit or the host reboots.
-- At the first boot `systemd-tmpfiles` removes `/srv/fasttmp/tmp`, which held
-  volatile data only.
-- `/srv/fasttmp/var-tmp` stays. Copy entries that must survive to `/var/tmp`
-  after the reboot, then remove the directory.
+- `/srv/fasttmp/tmp` and `/srv/fasttmp/var-tmp` stay, since a removal rule in
+  `tmp.conf` would survive a downgrade to 1.x as an edited backup file and
+  delete the live source of `/tmp`. After the reboot, copy entries of
+  `var-tmp` that must survive to `/var/tmp`, then remove both directories.
 - `/srv/fasttmp/legacy-shared-root` and the layout marker of the 1.x migration
   stay until an administrator removes them.
 - The directories `/tmp` and `/var/tmp` of the root filesystem were hidden

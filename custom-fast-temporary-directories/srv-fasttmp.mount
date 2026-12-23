@@ -1,5 +1,5 @@
 [Unit]
-Description=Fast storage backing temporary directories
+Description=Fast storage for swap and cache homes
 Documentation=file:/usr/share/doc/custom-fast-temporary-directories/README.md
 Before=local-fs.target
 

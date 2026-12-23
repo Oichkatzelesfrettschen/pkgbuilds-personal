@@ -8,8 +8,8 @@ _reboot_notice() {
 ==> next reboot: systemd leaves an active mount in place when its unit file is
 ==> replaced. Install directly before a planned reboot, then run
 ==> custom-fast-temporary-directories-verify after it.
-==> At that boot /srv/fasttmp/tmp is removed. /srv/fasttmp/var-tmp stays for
-==> review, and entries of it that must survive are copied to /var/tmp by hand.
+==> /srv/fasttmp/tmp and /srv/fasttmp/var-tmp stay in place. After the reboot,
+==> copy entries of var-tmp that must survive to /var/tmp and remove both.
 EOF
 }
 
