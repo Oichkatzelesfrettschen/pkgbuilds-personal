@@ -47,12 +47,52 @@ probe_equal() {
   check_equal "${description}" "${expected}" "${actual}"
 }
 
+source_root=/var/lib/custom-fast-temporary-directories
+
+# True when the comma-separated option list $2 holds the option $1.
+has_option() {
+  [[ ,$2, == *,$1,* ]]
+}
+
+# The fast partition stays mounted for the swap file and the cache homes.
 probe_equal '/srv/fasttmp UUID' "${expected_uuid}" \
   findmnt -no UUID -T /srv/fasttmp
-probe_equal '/tmp UUID' "${expected_uuid}" findmnt -no UUID -T /tmp
-probe_equal '/tmp filesystem root' '/tmp' findmnt -no FSROOT -T /tmp
-probe_equal '/var/tmp UUID' "${expected_uuid}" findmnt -no UUID -T /var/tmp
-probe_equal '/var/tmp filesystem root' '/var-tmp' findmnt -no FSROOT -T /var/tmp
+
+# Both directories are bind mounts whose source lies on the root filesystem.
+if ! root_uuid=$(findmnt -no UUID / 2>/dev/null) || [[ -z ${root_uuid} ]]; then
+  printf 'FAIL: root filesystem UUID probe failed\n' >&2
+  (( failure_count += 1 ))
+  root_uuid=unreadable
+fi
+check_different 'root and fast partition UUID' "${root_uuid}" "${expected_uuid}"
+probe_equal '/tmp mount point' '/tmp' findmnt -no TARGET -T /tmp
+probe_equal '/tmp UUID' "${root_uuid}" findmnt -no UUID -T /tmp
+probe_equal '/tmp filesystem root' "${source_root}/tmp" findmnt -no FSROOT -T /tmp
+probe_equal '/var/tmp mount point' '/var/tmp' findmnt -no TARGET -T /var/tmp
+probe_equal '/var/tmp UUID' "${root_uuid}" findmnt -no UUID -T /var/tmp
+probe_equal '/var/tmp filesystem root' "${source_root}/var-tmp" \
+  findmnt -no FSROOT -T /var/tmp
+
+for mount_point in /tmp /var/tmp; do
+  if ! mount_options=$(findmnt -no OPTIONS -T "${mount_point}" 2>/dev/null); then
+    printf 'FAIL: %s mount options probe failed\n' "${mount_point}" >&2
+    (( failure_count += 1 ))
+    continue
+  fi
+  for required_option in nosuid nodev relatime; do
+    if has_option "${required_option}" "${mount_options}"; then
+      printf 'PASS: %s has %s\n' "${mount_point}" "${required_option}"
+    else
+      printf 'FAIL: %s lacks %s: %s\n' \
+        "${mount_point}" "${required_option}" "${mount_options}" >&2
+      (( failure_count += 1 ))
+    fi
+  done
+done
+
+# The sources are reachable through the binds alone.
+probe_equal 'bind source parent mode and owner' '700 root:root' \
+  stat -c '%a %U:%G' "${source_root}"
 probe_equal '/tmp mode and owner' '1777 root:root' stat -c '%a %U:%G' /tmp
 probe_equal '/var/tmp mode and owner' '1777 root:root' stat -c '%a %U:%G' /var/tmp
 
@@ -66,14 +106,7 @@ else
   (( failure_count += 1 ))
 fi
 
-probe_equal 'layout state' 'complete' cat \
-  /srv/fasttmp/.custom-fast-temporary-directories-layout
-
-for required_unit in \
-  srv-fasttmp.mount \
-  custom-fast-temporary-directories-prepare.service \
-  tmp.mount \
-  var-tmp.mount; do
+for required_unit in srv-fasttmp.mount tmp.mount var-tmp.mount; do
   if systemctl is-active --quiet "${required_unit}"; then
     printf 'PASS: unit is active: %s\n' "${required_unit}"
   else

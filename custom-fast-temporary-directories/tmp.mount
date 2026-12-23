@@ -1,16 +1,18 @@
 [Unit]
-Description=Disk-backed volatile temporary directory
+Description=Root-backed volatile temporary directory
 Documentation=man:file-hierarchy(7)
 Documentation=file:/usr/share/doc/custom-fast-temporary-directories/README.md
 DefaultDependencies=no
-Requires=custom-fast-temporary-directories-prepare.service var-tmp.mount
-After=custom-fast-temporary-directories-prepare.service
+After=systemd-remount-fs.service
 Before=local-fs.target umount.target
 Conflicts=umount.target
 
 [Mount]
-What=/srv/fasttmp/tmp
+What=/var/lib/custom-fast-temporary-directories/tmp
 Where=/tmp
 Type=none
-Options=bind,nosuid,nodev
+# The root filesystem mounts noatime and without nosuid or nodev. The bind
+# carries its own flags: nosuid and nodev for a world-writable directory, and
+# relatime so that the two-day aging rule sees a file that is read.
+Options=bind,nosuid,nodev,relatime
 DirectoryMode=1777
