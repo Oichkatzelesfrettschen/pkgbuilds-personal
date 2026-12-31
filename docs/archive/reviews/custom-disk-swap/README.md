@@ -31,6 +31,15 @@ checked against the files.
 | A missing 980 PRO delays the boot by up to 90 s | outside this change: the mount belongs to `custom-fast-temporary-directories` |
 | The oomd victim floor falls to 0.8 GiB with the spill tier alone | documented with the limit in the README |
 
+## Mistral 5 Flash on the merge e778989 (proceed)
+
+| Finding | Disposition |
+|---|---|
+| The oomd swap limit may act on swap alone | refuted by oomd.conf(5): both fractions have to exceed it |
+| The user generator of `cachyos-settings` may have no effect | refuted: `oomctl` lists its slices. It overrides the 70% of `bounded-workload.slice` with 80%; fixed by a drop-in in 1.14.1 |
+| File refaults are 14 times the anonymous ones since boot | open: the falsifier of swappiness 150 needs a build window; 94% of swap-ins come from RAM, so its second half fails |
+| The clamp of `min_free_kbytes` is not checked against the kernel source | open |
+
 Hosted CI did not start: the account was locked for billing. Its steps ran locally on the final commit: scrub check, shellcheck at error severity,
 `.SRCINFO` checks and both builds with their tests. The owner ruled to merge without it (2026-12-31). The hosted Codex round was not requested.
 
