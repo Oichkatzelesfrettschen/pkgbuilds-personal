@@ -204,6 +204,9 @@ window, not before.
 - **Caches move to a persistent `/srv/fasttmp/cache`**, since /tmp is wiped at boot.
   These are the paru clone dir, makepkg SRCDEST (owned by eirikr-makepkg-source-cache),
   ccache at max_size 12G, the cargo registry and pip.
+  Withdrawn by the owner on 2026-12-31: these caches and SRCDEST stay on the main disk. The move
+  had not run; it would take up to about 18 GB from swap and /tmp, and a compile through ccache
+  fails when its linked cache directory is absent (measured that day).
 - **The uv cache stays on the root filesystem** (owner, 2026-12-04 UTC). uv hardlinks its
   cache files into each virtual environment, and a cache on another filesystem turns every
   hardlink into a full copy.

@@ -1,11 +1,10 @@
 # custom-fast-temporary-directories
 
 From 2.0.0 this package backs `/tmp` and `/var/tmp` with two directories of
-the root filesystem and keeps the fast partition for swap and cache homes. The
+the root filesystem and keeps the fast partition for swap. The
 ext4 filesystem with UUID `f80f3ba8-49f9-46ae-9101-c8638f017a64` still mounts
 at `/srv/fasttmp` through `srv-fasttmp.mount`, started at boot by a link in
-`local-fs.target.wants`; the swap file of custom-cachyos-system-tuning and the
-cache homes of eirikr-fast-cache-homes live there.
+`local-fs.target.wants`; the swap file of custom-disk-swap lives there.
 
 The package name dates from 1.x, when both directories were bound from that
 partition. It is kept so that `pacman -Syu` upgrades in place and the packages
@@ -17,7 +16,7 @@ that depend on `srv-fasttmp.mount` keep their dependency.
 |------|-------------|----------|
 | `/tmp` | `/var/lib/custom-fast-temporary-directories/tmp` | emptied at boot, entries aged after two days |
 | `/var/tmp` | `/var/lib/custom-fast-temporary-directories/var-tmp` | survives reboot, entries aged after two days |
-| `/srv/fasttmp` | fast partition | swap file and cache homes; no temporary directory |
+| `/srv/fasttmp` | fast partition | swap file; no temporary directory |
 
 The split preserves the two interfaces defined by `file-hierarchy(7)`. Both
 directories are `root:root`, mode `1777`, and the package ships the two source
@@ -51,7 +50,7 @@ Measured the same day with `smartctl -a` (evidence class: measurement):
 | Disk | Role from 2.0.0 | Percentage used | Written |
 |------|-----------------|-----------------|---------|
 | Crucial P3 4 TB, QLC, DRAM-less (root) | system, `/tmp`, `/var/tmp` | 33% | 482 TB |
-| Samsung 980 PRO 2 TB, TLC | swap, cache homes | 7% | 95.2 TB |
+| Samsung 980 PRO 2 TB, TLC | swap | 7% | 95.2 TB |
 | Crucial MX500 1 TB, TLC, SATA | bulk data | 0% (Percent_Lifetime_Remain raw 0) | 1.49 TB |
 
 Cost of the move: the writes of `/tmp` land on the most worn of the three
