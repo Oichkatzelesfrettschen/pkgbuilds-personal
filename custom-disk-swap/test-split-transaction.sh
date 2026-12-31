@@ -22,6 +22,17 @@ if out=$("${put[@]}" -Udd "$swap" 2>&1); then fail "the swap half went in alone"
 if out=$("${put[@]}" -U "$new" 2>&1); then fail "the tuning half went in alone"; fi
 [[ $out == *"'custom-disk-swap' required by custom-cachyos-system-tuning"* ]] || fail "refused for another reason: $out"
 
+# The two /etc files reach the new owner without a .pacnew when nobody edited them,
+# apart from zram-generator.conf, whose comment changed (the scriptlet adopts it).
+cp -a "$work/root" "$work/plain"
+sed "s#$work/root#$work/plain#g" "$work/conf" >"$work/conf2"
+fakeroot pacman --root "$work/plain" --dbpath "$work/plain/var/lib/pacman" --config "$work/conf2" \
+  --cachedir "$work/cache" --hookdir "$work/hooks" --logfile "$work/log" --disable-sandbox \
+  --noconfirm --noscriptlet -Udd "$swap" "$new" >/dev/null 2>&1 || fail "the unedited move was refused"
+[[ -f $work/plain/etc/systemd/zram-generator.conf ]] || fail "zram-generator.conf is gone, so zram would return"
+left=$(cd "$work/plain/etc" && find . -name '*.pac*' | sort | tr '\n' ' ')
+[[ $left == './systemd/zram-generator.conf.pacnew ' ]] || fail "unexpected leftovers: $left"
+
 printf '# local edit\n' >>"$work/root/etc/sysctl.d/99-swap-reclaim.conf"
 "${put[@]}" -Udd "$swap" "$new" >/dev/null 2>&1 || fail "both halves together were refused"
 for f in etc/sysctl.d/99-swap-reclaim.conf etc/systemd/zram-generator.conf \
