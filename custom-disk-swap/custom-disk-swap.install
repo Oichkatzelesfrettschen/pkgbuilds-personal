@@ -54,6 +54,7 @@ post_remove() {
     # contents back into RAM inside the package transaction.
     sysctl --system >/dev/null 2>&1 || true
     systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl try-restart systemd-oomd.service >/dev/null 2>&1 || true
 
     cat <<'EOF'
 ==> custom-disk-swap removed.

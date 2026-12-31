@@ -473,7 +473,7 @@ plan). Every value is a live read of 2026-11-24.
 | zswap | enabled, compressor, max_pool_percent, shrinker_enabled | Y, zstd, 25, Y | custom-disk-swap, tmpfiles `custom-disk-swap-zswap.conf` |
 | zswap | accept_threshold_percent | 90 | default: cap never binds |
 | zswap | memory.zswap.writeback, memory.zswap.max per cgroup | 1, max | default; decision D5 for interactive cgroups |
-| Swap | 980 PRO swapfile, priority 50, discard | 64 GiB | custom-disk-swap, `srv-fasttmp-swapfile.swap` |
+| Swap | 980 PRO swapfile, priority 50, discard | 48 GiB; 64 GiB since 2026-11-29 | custom-disk-swap, `srv-fasttmp-swapfile.swap` |
 | Swap | MX500 /srv/data/swapfile, priority 10 | 16 GiB | custom-disk-swap, srv-data-swapfile.swap, discard=once; replaces the QLC /swapfile (2026-11-29) |
 | zram | device | none | custom-disk-swap, `/etc/systemd/zram-generator.conf` shadows cachyos-settings |
 | THP | enabled | madvise | elsewhere, operator kernel command line over Kconfig always |
@@ -488,7 +488,7 @@ plan). Every value is a live read of 2026-11-24.
 | cgroup | PSI | enabled | default (Kconfig PSI=y) |
 | oomd | SwapUsedLimit | 90% | custom-disk-swap, `oomd.conf.d/95-custom-disk-swap.conf` |
 | oomd | DefaultMemoryPressureLimit, duration | 60%, 30s | default (systemd) |
-| oomd | ManagedOOMSwap=kill | -.slice, system.slice | here (-.slice); elsewhere (system.slice, cachyos-settings) |
+| oomd | ManagedOOMSwap=kill | -.slice, system.slice | custom-disk-swap (-.slice); elsewhere (system.slice, cachyos-settings) |
 | oomd | ManagedOOMMemoryPressure | system.slice 80%; bounded-workload 70% 30s | elsewhere (cachyos-settings); here (bounded-workload) |
 | oomd | ManagedOOMPreference | session.slice omit; tab scopes avoid | elsewhere (cachyos-settings; the terminal tab-scope OOM drop-in) |
 | Block | scheduler | kyber, kyber, mq-deadline | elsewhere, `60-ioschedulers.rules` (cachyos-settings) |
@@ -515,7 +515,7 @@ command line, then `systemd-tmpfiles --boot` and udev writes.
 
 | Key | Setters in load order | Live | Owner and resolution |
 |---|---|---|---|
-| vm.swappiness | `70-cachyos-settings.conf:4` 100; `30-zram.rules:13` 150 on zram0 init (inert, no zram); `99-swap-reclaim.conf:29` 150 | 150 | this package |
+| vm.swappiness | `70-cachyos-settings.conf:4` 100; `30-zram.rules:13` 150 on zram0 init (inert, no zram); `99-swap-reclaim.conf:29` 150 | 150 | custom-disk-swap |
 | vm.page-cluster | `70-cachyos-settings.conf:20` 0; `99-swap-reclaim.conf:30` 0 | 0 | custom-disk-swap; kept because the rationales differ (zram against zswap) and the cachyos comment points to 1 for SSD swap |
 | vm.vfs_cache_pressure | `70-cachyos-settings.conf:8` 50; `99-vfs-cache-pressure.conf:16` 100 | 100 | this package |
 | vm.max_map_count | `10-arch.conf:8` 1048576; `60-elasticsearch.conf:1` 262144; `99-max-map-count.conf:11` 1048576 | 1048576 | this package |
@@ -523,7 +523,7 @@ command line, then `systemd-tmpfiles --boot` and udev writes.
 | vm.watermark_boost_factor | page_alloc.c 15000; CachyOS patch 0; `99-free-memory-reserve.conf:31` 0 | 0 | this package pins the live value |
 | fs.file-max | `70-cachyos-settings.conf:44`; `99-network-performance.conf:41` | 2097152 | outside this package; eirikr-network repeats the cachyos value (decision D6) |
 | kernel.nmi_watchdog, kernel.panic | `20-panic-sysctls.conf:15` -1; `70-cachyos-settings.conf:28` 0; `99-panic-readable.conf:7,20` 10 and 1 | 10, 1 | outside this package; eirikr-crash-forensics wins deliberately |
-| zswap parameters | Kconfig; command line (absent); `30-zram.rules:14` N (inert); tmpfiles lines 41-44 | Y, zstd, 25, Y | this package; only max_pool_percent differs from Kconfig |
+| zswap parameters | Kconfig; command line (absent); `30-zram.rules:14` N (inert); tmpfiles lines 41-44 | Y, zstd, 25, Y | custom-disk-swap; only max_pool_percent differs from Kconfig |
 | zram device | `/usr/lib/systemd/zram-generator.conf:1-3` zram0 = ram; `/etc/systemd/zram-generator.conf` empty | none | custom-disk-swap; zram-generator reads only the first file found |
 | THP enabled, defrag | Kconfig always; cmdline madvise; `thp.conf:3` defer+madvise | madvise, defer+madvise | operator (enabled), cachyos-settings (defrag) |
 | ManagedOOMSwap | `-.slice.d/10-managed-oom-swap.conf` kill; `system.slice.d/10-oomd-per-slice-defaults.conf:2` kill | kill on both | nested, see below; the root entry is the one that covers user.slice and bounded.slice |

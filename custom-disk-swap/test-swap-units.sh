@@ -29,8 +29,18 @@ for m in fasttmp data; do
         grep -Fxq "ConditionPathIsMountPoint=/srv/$m" "$src/$u" ||
             fail "$u can act on the root filesystem when /srv/$m is not mounted"
     done
+    # ensure-swapfile without arguments makes /srv/fasttmp/swapfile.
+    case $m in
+        fasttmp) want='ExecStart=/usr/lib/custom-disk-swap/ensure-swapfile' ;;
+        data) want='ExecStart=/usr/lib/custom-disk-swap/ensure-swapfile /srv/data/swapfile 16G swap-mx500' ;;
+    esac
+    grep -Fxq "$want" "$src/$s" || fail "$s makes another file than $m/swapfile"
+    for key in Requires After; do
+        grep -Fxq "$key=$s" "$src/srv-$m-swapfile.swap" || fail "srv-$m-swapfile.swap: $key=$s missing"
+    done
     grep -Fxq "What=/srv/$m/swapfile" "$src/srv-$m-swapfile.swap" || fail "$m: wrong file"
 done
+grep -Fq 'swapfile=${1:-/srv/fasttmp/swapfile}' "$src/ensure-swapfile" || fail "ensure-swapfile: other default path"
 fast=$(sed -n 's/^Priority=//p' "$src/srv-fasttmp-swapfile.swap")
 data=$(sed -n 's/^Priority=//p' "$src/srv-data-swapfile.swap")
 [ "$fast" -gt "$data" ] || fail "the spill tier would fill before the fast tier"

@@ -15,7 +15,14 @@ serializes filesystem counts inside the bounded-workload slice, and
 It supersedes the older `eirikr-system-tuning` package and its own former name
 `private-cachyos-system-tuning` (`provides`/`conflicts`/`replaces` for both).
 
+## Migration to 1.14.0
+
+Install `custom-disk-swap` in the same transaction; its README describes the move.
+
 ## Migration from private-cachyos-system-tuning
+
+This section describes the rename at 1.12.0, when the swap files still belonged
+to this package.
 
 The rename renames the package-owned units and paths: the timers
 `custom-paccache-retention.timer` and `custom-docker-build-cache-retention.timer`,

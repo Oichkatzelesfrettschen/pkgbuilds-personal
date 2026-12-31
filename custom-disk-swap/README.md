@@ -27,7 +27,10 @@ through version 1.13.0. The budgets of single workloads (`bounded-build.slice`,
 - `/srv/data` from `/etc/fstab`.
 
 When either mount is absent, the condition `ConditionPathIsMountPoint` skips that
-tier: no swap file is created on the root filesystem, and the boot goes on.
+tier: no swap file is created on the root filesystem, and the boot goes on. The
+oomd limit is a share of the swap that is there: 72 GiB with both tiers, 57.6 GiB
+without the spill tier, 14.4 GiB with the spill tier alone, which is below the
+40 GiB that `bounded-build.slice` allows one build.
 
 ## Moving from custom-cachyos-system-tuning 1.13.0
 
@@ -46,6 +49,7 @@ only through the procedure in `STORAGE-MEMO.md`.
 
 ```sh
 sh test-swap-units.sh .
+bash test-split-transaction.sh TMP-1.x.pkg TUNING-1.13.0.pkg TUNING-1.14.0.pkg DISK-SWAP.pkg
 swapon --show
 cat /sys/module/zswap/parameters/{enabled,compressor,max_pool_percent}
 ```

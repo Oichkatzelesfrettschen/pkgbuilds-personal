@@ -39,8 +39,8 @@ sha256sums=('14d4a8e637c9bd9aa1ac2be02ad012fcdae180cddc9f22092739f000d3332621'
             '4c46b16a313e671a129a273ea7138be81ceee2f25c4a5b6fdc14f3e7fd0a1878'
             'e52c6d0427c8b415cd52225be379efc98028412b8a7f22a0da052935cac26b15'
             '091002fbf0ec6a6ff82422aead87804b6c8ce67f3899e3bf26ddc6808f944c08'
-            '10bb49eb92ed9fc1548bc2ff68eb64584e0fd05a1531f394364617ad734374fb'
-            'c71e6dcc2396dbefb0f9d08f255ddf2561c8c1b9f492aecc70acbe5ea144ce93')
+            '5012fdfa4a0fe35f85492a3f183c70aff5b8976e66036e585cde6d42c17461a1'
+            '5d160a19cf92f7d95a19cdf125d9a2bcb8c08d513686ad3df097adb0676abd88')
 
 check() {
     sh "$srcdir/test-swap-units.sh" "$srcdir"
