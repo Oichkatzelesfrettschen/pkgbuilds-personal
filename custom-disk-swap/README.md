@@ -1,0 +1,51 @@
+# custom-disk-swap
+
+Swap policy of the workstation described in `docs/SYSTEM.md`, and nothing else:
+where swap lives, how the compressed tier in front of it is set, and when
+`systemd-oomd` steps in. Its partner `custom-fast-temporary-directories` holds
+`/tmp` and `/var/tmp`. Both were tied together only by a mount that no package
+relation named; this package names it.
+
+| Item | Value | File |
+|---|---|---|
+| Compressed tier | zswap, zstd, 25% of RAM; zram off | `custom-disk-swap-zswap.conf` (tmpfiles.d), `/etc/systemd/zram-generator.conf` |
+| First disk tier | 64 GiB on the Samsung 980 PRO, priority 50 | `srv-fasttmp-swapfile.swap` |
+| Spill tier | 16 GiB on the Crucial MX500, priority 10 | `srv-data-swapfile.swap` |
+| Reclaim balance | `vm.swappiness` 150, `vm.page-cluster` 0 | `/etc/sysctl.d/99-swap-reclaim.conf` |
+| Backstop | `systemd-oomd` at 90% swap used, over the whole cgroup tree | `95-custom-disk-swap.conf`, `-.slice.d/10-managed-oom-swap.conf` |
+
+Each file carries the reason for its value and the observation that would refute
+it. The measurements are in `docs/SWAP_POLICY_RESEARCH.md` and
+`docs/STORAGE-MEMO.md` of `custom-cachyos-system-tuning`, where the policy lived
+through version 1.13.0. The budgets of single workloads (`bounded-build.slice`,
+`bounded-workload.slice`) stay there, since they bound memory as well as swap.
+
+## What it needs from others
+
+- `srv-fasttmp.mount` from `custom-fast-temporary-directories` (1.x and 2.x both
+  ship it), hence the dependency.
+- `/srv/data` from `/etc/fstab`.
+
+When either mount is absent, the condition `ConditionPathIsMountPoint` skips that
+tier: no swap file is created on the root filesystem, and the boot goes on.
+
+## Moving from custom-cachyos-system-tuning 1.13.0
+
+Install both packages in one transaction:
+
+```sh
+pacman -U custom-disk-swap-*.pkg.tar.zst custom-cachyos-system-tuning-1.14.0-*.pkg.tar.zst
+```
+
+The versioned conflict refuses either half alone. A file under `/etc` that was
+edited by hand is kept, with the package's text beside it as `.pacnew`. Active swap stays on, and both
+swap files keep their size and contents. A changed size reaches an existing file
+only through the procedure in `STORAGE-MEMO.md`.
+
+## Check
+
+```sh
+sh test-swap-units.sh .
+swapon --show
+cat /sys/module/zswap/parameters/{enabled,compressor,max_pool_percent}
+```
