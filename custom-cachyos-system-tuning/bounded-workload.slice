@@ -13,7 +13,7 @@
 #
 # MemoryHigh 50% throttles at 31.4 GiB, MemoryMax 60% invokes the memcg OOM
 # killer at 37.6 GiB, both below the 47.0 GiB build budget, and
-# MemorySwapMax 12G keeps a workload below a fifth of the 64 GiB of swap.
+# MemorySwapMax 12G keeps a workload below a fifth of the 64 GiB swap file on the 980 PRO.
 [Unit]
 Description=Bounded interactive build and analysis workloads
 

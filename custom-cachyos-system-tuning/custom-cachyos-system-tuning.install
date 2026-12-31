@@ -2,44 +2,10 @@
 
 _disable_legacy_swappiness_service() {
     # An earlier revision shipped a swappiness-override.service that forced
-    # vm.swappiness down to 70. The value now lives in 99-swap-reclaim.conf
-    # (150, the zswap policy), so retire the old unit.
+    # vm.swappiness down to 70. custom-disk-swap owns the value, so retire the
+    # old unit.
     systemctl disable --now swappiness-override.service >/dev/null 2>&1 || true
     rm -f /etc/systemd/system/multi-user.target.wants/swappiness-override.service 2>/dev/null || true
-}
-
-_reconcile_unowned_oomd_dropin() {
-    # An earlier experiment left an unowned /etc/systemd/oomd.conf.d/90-constrained.conf.
-    # This package owns the oomd swap policy in 95-custom-cachyos-system-tuning.conf
-    # (which sorts later and wins), so move the stray file aside to avoid two
-    # competing sources of truth.
-    if [ -e /etc/systemd/oomd.conf.d/90-constrained.conf ] &&
-        ! pacman -Qo /etc/systemd/oomd.conf.d/90-constrained.conf >/dev/null 2>&1; then
-        mv -f /etc/systemd/oomd.conf.d/90-constrained.conf \
-            /etc/systemd/oomd.conf.d/90-constrained.conf.bak-custom-cachyos-system-tuning \
-            2>/dev/null || true
-    fi
-}
-
-_report_compressed_tier_switch() {
-    # zswap replaces zram at the next boot: the zswap tmpfiles lines are boot-only
-    # ("w!") and the zram-generator config declares no device. A live zram device
-    # is left running until then, so zram and zswap are never active together.
-    if swapon --show=NAME --noheadings --raw | grep -Fxq /dev/zram0; then
-        printf '==> zram0 stays active until reboot; zswap takes over at the next boot.\n'
-    fi
-}
-
-_refresh_oomd_dropins() {
-    # The root ManagedOOMSwap policy depends on the socket-activated daemon.
-    # Persist the socket so the guard is present after every boot. restart,
-    # not try-restart: the private-cachyos-system-tuning 1.11.0 post_remove
-    # stops systemd-oomd.socket, and systemd-oomd.service Requires= it, so the
-    # daemon is stopped when this runs after the rename and try-restart would
-    # leave it stopped. restart starts a stopped daemon and reloads a running one.
-    systemctl daemon-reload >/dev/null 2>&1 || true
-    systemctl enable --now systemd-oomd.socket >/dev/null 2>&1 || true
-    systemctl restart systemd-oomd.service >/dev/null 2>&1 || true
 }
 
 _retire_former_package_names() {
@@ -100,45 +66,27 @@ _apply_sensor_limits() {
     sensors -s >/dev/null 2>&1 || true
 }
 
-_activate_fast_swap_tier() {
-    # Start the 980 PRO swap tier; the oneshot creates the file on first use.
-    systemctl daemon-reload >/dev/null 2>&1 || true
-    systemctl start srv-fasttmp-swapfile.swap >/dev/null 2>&1 || true
-    systemctl start srv-data-swapfile.swap >/dev/null 2>&1 || true
-}
-
 post_install() {
     _retire_former_package_names
     _disable_legacy_swappiness_service
-    _reconcile_unowned_oomd_dropin
     _reconcile_unowned_inotify_sysctls
     sysctl --system >/dev/null 2>&1 || true
-    _activate_fast_swap_tier
-    _refresh_oomd_dropins
     _activate_package_cache_retention
     _activate_docker_build_cache_retention
-    _report_compressed_tier_switch
     _apply_sensor_limits
 
     cat <<'EOF'
 ==> custom-cachyos-system-tuning installed.
 ==> Memory policy (deltas over cachyos-settings):
-==>   swap:   zswap (zstd, pool 25% of RAM) in front of 48 GiB on the 980 PRO
-==>           (/srv/fasttmp/swapfile, priority 50), then /swapfile on the root
-==>           disk (priority 10, declared in /etc/fstab); zram is disabled
-==>   VM reclaim: swappiness 150 and page-cluster 0 (99-swap-reclaim.conf),
-==>           VFS pressure 100 (99-vfs-cache-pressure.conf), 256 MiB free
-==>           reserve, watermarks and compaction (99-free-memory-reserve.conf)
-==>   systemd-oomd: 90% swap backstop with persistent socket activation
+==>   swap:   custom-disk-swap, a package of its own since 1.14.0
+==>   VM: VFS pressure 100 (99-vfs-cache-pressure.conf); 256 MiB free reserve,
+==>           watermarks and compaction (99-free-memory-reserve.conf)
 ==>   bounded-workload: user slice with memory and swap containment
 ==>   bounded-build.slice: system slice, 75% memory.high, 40 GiB swap max
 ==>   storage inventory: single-instance, low-priority, 3 GiB hard memory cap
 ==>   /srv/scratch: root-owned sticky directory with 3-day retention
 ==>   package cache: weekly retention of two versions per package
 ==>   Docker private builder cache: daily 20 GiB cap with 10 GiB retained
-==> The zram-to-zswap switch takes effect at the next boot. zswap.enabled=0 on
-==>   the kernel command line is overridden at boot and can be removed from
-==>   /etc/kernel/cmdline and /etc/default/limine.
 ==> IPv4 and IPv6 are both left enabled.
 ==> inotify: 1152 instances, 647168 watches (99-inotify-limits.conf)
 ==> sensors: NCT6798D labels; DDR4 jc42 high 75 degC, crit 85 degC
@@ -158,23 +106,14 @@ post_remove() {
     # again after reload. Disable package-owned activation points.
     systemctl disable --now custom-paccache-retention.timer >/dev/null 2>&1 || true
     systemctl disable --now custom-docker-build-cache-retention.timer >/dev/null 2>&1 || true
-    # systemd-oomd.socket stays enabled. This scriptlet also runs when a renamed
-    # successor replaces the package, before the successor installs; stopping
-    # the socket there stops systemd-oomd.service (Requires=) for the length of
-    # the transaction. Without the package's -.slice drop-in the daemon
-    # monitors no cgroup, so leaving it enabled after a real removal is inert.
-    # The swapfile stays active until the next boot: swapoff here would page up to
-    # 48 GiB back into RAM inside the package transaction and can trip systemd-oomd.
-    # The removed .swap unit no longer activates it at boot.
     sysctl --system >/dev/null 2>&1 || true
     systemctl daemon-reload >/dev/null 2>&1 || true
 
     cat <<'EOF'
 ==> custom-cachyos-system-tuning removed.
-==> The three /etc/sysctl.d VM files, /etc/systemd/zram-generator.conf, the
-==> zswap tmpfiles file, and the oomd / -.slice drop-ins are removed; CachyOS
-==> defaults (zram at ram; zswap per the kernel command line) apply at next boot.
-==> package-cache and Docker-cache timers are disabled; systemd-oomd stays enabled.
-==> The 980 PRO swap tier stays active until reboot; /srv/fasttmp/swapfile stays on disk.
+==> The /etc/sysctl.d VM, mmap and inotify files are removed; the
+==> cachyos-settings defaults apply after the reload.
+==> The package-cache and Docker-cache timers are disabled.
+==> Swap, zswap and systemd-oomd belong to custom-disk-swap and stay as they are.
 EOF
 }

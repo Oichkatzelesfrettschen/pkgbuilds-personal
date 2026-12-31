@@ -1,8 +1,7 @@
 # The first disk swap tier: a swapfile on the Samsung 980 PRO (TLC with DRAM,
-# PCIe 4.0 x4) behind the zswap pool and ahead of /swapfile on the root disk
-# (priority 10, /etc/fstab). The root disk is a DRAM-less QLC drive on PCIe 3.0
-# whose small random I/O and post-SLC-cache writes make it the slow path under
-# swap thrashing.
+# PCIe 4.0 x4) behind the zswap pool and ahead of the spill file on the MX500
+# (priority 10, srv-data-swapfile.swap). The root disk, a DRAM-less QLC drive,
+# holds no swap.
 #
 # Options=discard sets both swap discard policies (mm/swapfile.c, v7.3):
 # discard_swap() trims every extent of the file once at swapon, and freed swap
@@ -10,7 +9,8 @@
 # the ext4 partition's blocks, so the drive learns which written blocks hold no
 # data. zswap writeback put about 540 GB through this file in the 10 days to
 # 2026-11-24. ConditionPathIsMountPoint lets swap.target complete without this
-# tier when the fast partition does not mount (its mount is nofail). The
+# tier when the fast partition does not mount. srv-fasttmp.mount belongs to
+# custom-fast-temporary-directories, on which this package depends. The
 # package enables it through a static swap.target.wants link, so the unit has
 # no [Install] section and reports "static".
 [Unit]

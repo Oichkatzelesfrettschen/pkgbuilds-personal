@@ -4,7 +4,8 @@
 # existing swap area is left untouched: mkswap over an active swapfile would
 # destroy the pages swapped into it. A path holding anything other than a swap
 # area is refused rather than overwritten. A size change therefore reaches an
-# existing file only through the maintenance procedure in docs/STORAGE-MEMO.md
+# existing file only through the maintenance procedure in the docs/STORAGE-MEMO.md
+# of custom-cachyos-system-tuning
 # (stop the swap unit, trash the old file, restart this oneshot).
 set -eu
 # Arguments: PATH SIZE LABEL; the defaults name the 980 PRO tier.
@@ -15,7 +16,7 @@ if [ -e "$swapfile" ]; then
     if [ "$(blkid -p -o value -s TYPE "$swapfile" 2>/dev/null)" = swap ]; then
         exit 0
     fi
-    echo "ensure-fast-swapfile: $swapfile exists and is not a swap area; refusing to overwrite" >&2
+    echo "ensure-swapfile: $swapfile exists and is not a swap area; refusing to overwrite" >&2
     exit 1
 fi
 staging=$swapfile.new

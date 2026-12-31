@@ -1,0 +1,71 @@
+# Maintainer: Oichkatzelesfrettschen <151315375+Oichkatzelesfrettschen@users.noreply.github.com>
+
+pkgname=custom-disk-swap
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Swap policy: zswap in front of two disk swap files, reclaim balance and the systemd-oomd swap backstop"
+arch=('any')
+url='https://docs.kernel.org/admin-guide/mm/zswap.html'
+license=('GPL-3.0-only')
+# custom-fast-temporary-directories owns srv-fasttmp.mount, on which the first
+# swap tier lives. cachyos-settings is the baseline these files override;
+# zram-generator reads the file that turns zram off.
+depends=('custom-fast-temporary-directories' 'cachyos-settings' 'coreutils' 'procps-ng' 'sh' 'systemd' 'util-linux' 'zram-generator')
+checkdepends=('systemd' 'util-linux')
+# These files belonged to custom-cachyos-system-tuning through 1.13.0.
+conflicts=('custom-cachyos-system-tuning<1.14.0')
+backup=('etc/sysctl.d/99-swap-reclaim.conf'
+        'etc/systemd/zram-generator.conf')
+install=custom-disk-swap.install
+source=('99-swap-reclaim.conf'
+        'zram-generator.conf'
+        'zswap.conf'
+        'oomd-swap-limit.conf'
+        'managed-oom-swap.conf'
+        'ensure-swapfile'
+        'custom-fast-swapfile.service'
+        'srv-fasttmp-swapfile.swap'
+        'custom-data-swapfile.service'
+        'srv-data-swapfile.swap'
+        'test-swap-units.sh'
+        'README.md')
+sha256sums=('14d4a8e637c9bd9aa1ac2be02ad012fcdae180cddc9f22092739f000d3332621'
+            '343ab01b5dbfee1c65e2a2fcfe9514bafe92261e523fb6005a34cf032d208cd3'
+            '6e0577b21e88649fd49d652b776500e66fe1a820f6918cf13a5d3ddf1a6801a0'
+            '245938e01a021994163bcb1e7ecec749fa9a064273a31ca2d0c51601fb801aad'
+            '861048ce7c6fe7cc8ec3b7340b779ec93487eec076ef902aa03cbe7912c6a8ad'
+            '5eee8f4286742ead0815dd44a352c2d4b9cc4b81645414420ecdb2210dc2b741'
+            '6e6bc75ac264d8b444e99273527d26e863c9092b504f2cde6818924911ddeb34'
+            '4c46b16a313e671a129a273ea7138be81ceee2f25c4a5b6fdc14f3e7fd0a1878'
+            'e52c6d0427c8b415cd52225be379efc98028412b8a7f22a0da052935cac26b15'
+            '091002fbf0ec6a6ff82422aead87804b6c8ce67f3899e3bf26ddc6808f944c08'
+            '44bef2eb6c1a1782d0e7a4a59a1dc66faba6f4b6732b5c7fad2ee98d2fc2e84f'
+            '8604777964a40efaec1d520f1546b834b56633e74dad73a3a25276206143bd1c')
+
+check() {
+    sh "$srcdir/test-swap-units.sh" "$srcdir"
+}
+
+package() {
+    local unitdir="$pkgdir/usr/lib/systemd/system"
+
+    install -Dm644 "$srcdir/99-swap-reclaim.conf" "$pkgdir/etc/sysctl.d/99-swap-reclaim.conf"
+    install -Dm644 "$srcdir/zram-generator.conf" "$pkgdir/etc/systemd/zram-generator.conf"
+    # A link to /dev/null masks a generator (systemd.generator(7)).
+    install -d "$pkgdir/etc/systemd/system-generators"
+    ln -s /dev/null "$pkgdir/etc/systemd/system-generators/xswap-generator"
+    install -Dm644 "$srcdir/zswap.conf" "$pkgdir/usr/lib/tmpfiles.d/$pkgname-zswap.conf"
+
+    install -Dm755 "$srcdir/ensure-swapfile" "$pkgdir/usr/lib/$pkgname/ensure-swapfile"
+    install -Dm644 -t "$unitdir" "$srcdir"/custom-{fast,data}-swapfile.service \
+        "$srcdir"/srv-{fasttmp,data}-swapfile.swap
+    # The swap units have no [Install] section; these links start them at boot.
+    install -d "$unitdir/swap.target.wants"
+    ln -s ../srv-fasttmp-swapfile.swap ../srv-data-swapfile.swap "$unitdir/swap.target.wants/"
+
+    install -Dm644 "$srcdir/oomd-swap-limit.conf" \
+        "$pkgdir/usr/lib/systemd/oomd.conf.d/95-$pkgname.conf"
+    install -Dm644 "$srcdir/managed-oom-swap.conf" "$unitdir/-.slice.d/10-managed-oom-swap.conf"
+
+    install -Dm644 "$srcdir/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

@@ -1,0 +1,65 @@
+# shellcheck shell=sh
+
+_reconcile_unowned_oomd_dropin() {
+    # An unowned 90-constrained.conf would be a second source of the oomd swap
+    # limit beside 95-custom-disk-swap.conf.
+    if [ -e /etc/systemd/oomd.conf.d/90-constrained.conf ] &&
+        ! pacman -Qo /etc/systemd/oomd.conf.d/90-constrained.conf >/dev/null 2>&1; then
+        mv -f /etc/systemd/oomd.conf.d/90-constrained.conf \
+            /etc/systemd/oomd.conf.d/90-constrained.conf.bak-custom-disk-swap \
+            2>/dev/null || true
+    fi
+}
+
+_adopt_moved_zram_config() {
+    # pacman keeps a file that changes its package and writes the new text beside
+    # it as .pacnew. Take the new text when the kept file is the unedited one of
+    # custom-cachyos-system-tuning 1.13.0; an edited file stays with its .pacnew.
+    _conf=${1:-/etc/systemd/zram-generator.conf}
+    if [ -f "$_conf.pacnew" ] && [ -f "$_conf" ] && [ ! -L "$_conf" ] && [ ! -L "$_conf.pacnew" ] &&
+        [ "$(sha256sum <"$_conf")" = "f6dfce5d5284edaf3527a795e3fbb7ec444429e642116a4311390d4f2055535c  -" ]; then
+        mv -f -- "$_conf.pacnew" "$_conf"
+    fi
+}
+
+post_install() {
+    _adopt_moved_zram_config
+    _reconcile_unowned_oomd_dropin
+    sysctl --system >/dev/null 2>&1 || true
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    # Start both tiers; a start on active swap does nothing. The oneshots create
+    # a missing file and leave an existing swap area as it is.
+    systemctl start srv-fasttmp-swapfile.swap >/dev/null 2>&1 || true
+    systemctl start srv-data-swapfile.swap >/dev/null 2>&1 || true
+    # systemd-oomd reads oomd.conf.d at start; the socket brings it up at boot.
+    systemctl enable --now systemd-oomd.socket >/dev/null 2>&1 || true
+    systemctl restart systemd-oomd.service >/dev/null 2>&1 || true
+
+    cat <<'EOF'
+==> custom-disk-swap installed.
+==>   zswap (zstd, 25% of RAM; set at boot), then 64 GiB on the 980 PRO
+==>   (/srv/fasttmp/swapfile, priority 50), then 16 GiB on the MX500
+==>   (/srv/data/swapfile, priority 10); zram stays disabled
+==>   swappiness 150, page-cluster 0; systemd-oomd acts at 90% swap used
+==> An existing swap file keeps its size and its contents.
+EOF
+}
+
+post_upgrade() {
+    post_install "$1"
+}
+
+post_remove() {
+    # Active swap stays on until the next boot: swapoff here would page its
+    # contents back into RAM inside the package transaction.
+    sysctl --system >/dev/null 2>&1 || true
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl try-restart systemd-oomd.service >/dev/null 2>&1 || true
+
+    cat <<'EOF'
+==> custom-disk-swap removed.
+==> Active swap stays on until the next boot; both swap files stay on disk.
+==> The cachyos-settings defaults apply from the next boot: zram at the size of
+==> RAM and zswap off.
+EOF
+}

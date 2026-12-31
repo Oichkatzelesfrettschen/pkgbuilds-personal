@@ -185,8 +185,8 @@ values only a load window can decide into measurement plans.
 
 - Value: `SwapUsedLimit = 90%` and `ManagedOOMSwap=kill` on `-.slice`.
 - Justification: oomd acts only when memory and swap both exceed the limit and
-  kills only a cgroup holding over 5% of total swap. With 64 GiB of swap the limit
-  sits at 57.6 GiB. Budgets on the workloads, not this limit, bound pressure.
+  kills only a cgroup holding over 5% of total swap. With 80 GiB of swap the limit
+  sits at 72 GiB. Budgets on the workloads, not this limit, bound pressure.
 - Falsifier: a 40%-style limit's symptom, an oomd candidate dump repeated without a
   kill, or a global kernel OOM with swap under 90% used.
 - Verdict: confirmed.
@@ -196,7 +196,7 @@ values only a load window can decide into measurement plans.
 - Value: `MemoryHigh = 75%`, `MemorySwapMax = 40G`, no `MemoryMax`.
 - Justification: 75% of 62.7 GiB is 47.0 GiB (measured 50478018560 bytes),
   leaving 15.7 GiB for the desktop. 40 GiB is 1.43 times the 28 GiB
-  Android-build swap peak and 62.5% of total swap, so one build cannot take every
+  Android-build swap peak and half of total swap, so one build cannot take every
   slot. Above 20 GiB slots free on swap-in (`mem_cgroup_swap_full`).
 - Falsifier: a build stalling on `memory.high` throttling (slice
   `memory.events` `high` count rising with PSI `full` above a few percent), or
@@ -421,7 +421,8 @@ documents. No claim below rests on them. S22 searched the owner's three document
 ## Reconciliation per value
 
 Recommendations: K kernel default, D kernel documentation, A Arch Wiki, C
-CachyOS, P this package. "Refuted" names the source whose mechanism or target
+CachyOS, P this package, and for swap, zswap, zram and oomd custom-disk-swap,
+which holds those values since 1.14.0. "Refuted" names the source whose mechanism or target
 does not hold here.
 
 | Value | Recommendations | Mechanism | Verdict | Chosen | Falsifier |
@@ -458,7 +459,7 @@ plan). Every value is a live read of 2026-11-24.
 
 | Domain | Tunable | Live | Status |
 |---|---|---|---|
-| VM | swappiness, page-cluster | 150, 0 | here, `99-swap-reclaim.conf` |
+| VM | swappiness, page-cluster | 150, 0 | custom-disk-swap, `99-swap-reclaim.conf` |
 | VM | vfs_cache_pressure | 100 | here, `99-vfs-cache-pressure.conf` |
 | VM | vfs_cache_pressure_denom | 100 | default: 100 makes vfs_cache_pressure 100 the neutral weight |
 | VM | min_free_kbytes, watermark_scale_factor, watermark_boost_factor, compaction_proactiveness | 262144, 50, 0, 20 | here, `99-free-memory-reserve.conf` |
@@ -470,12 +471,12 @@ plan). Every value is a live read of 2026-11-24.
 | Writeback | dirty_ratio, dirty_background_ratio | 10, 3 | elsewhere, `70-cachyos-settings.conf` (cachyos-settings) |
 | Writeback | dirty_expire_centisecs, dirty_writeback_centisecs | 3000, 500 | default; ext4 `commit=60` on / is operator fstab |
 | Writeback | bdi strict_limit, max_bytes | 0 on NVMe | elsewhere for slow devices, `61-writeback-limits.rules` (cachyos-settings); gap for the QLC root, M3 |
-| zswap | enabled, compressor, max_pool_percent, shrinker_enabled | Y, zstd, 25, Y | here, tmpfiles `custom-cachyos-system-tuning-zswap.conf` |
+| zswap | enabled, compressor, max_pool_percent, shrinker_enabled | Y, zstd, 25, Y | custom-disk-swap, tmpfiles `custom-disk-swap-zswap.conf` |
 | zswap | accept_threshold_percent | 90 | default: cap never binds |
 | zswap | memory.zswap.writeback, memory.zswap.max per cgroup | 1, max | default; decision D5 for interactive cgroups |
-| Swap | 980 PRO swapfile, priority 50, discard | 48 GiB | here, `srv-fasttmp-swapfile.swap` |
-| Swap | MX500 /srv/data/swapfile, priority 10 | 16 GiB | this package, srv-data-swapfile.swap, discard=once; replaces the QLC /swapfile (2026-11-29) |
-| zram | device | none | here, `/etc/systemd/zram-generator.conf` shadows cachyos-settings |
+| Swap | 980 PRO swapfile, priority 50, discard | 48 GiB; 64 GiB since 2026-11-29 | custom-disk-swap, `srv-fasttmp-swapfile.swap` |
+| Swap | MX500 /srv/data/swapfile, priority 10 | 16 GiB | custom-disk-swap, srv-data-swapfile.swap, discard=once; replaces the QLC /swapfile (2026-11-29) |
+| zram | device | none | custom-disk-swap, `/etc/systemd/zram-generator.conf` shadows cachyos-settings |
 | THP | enabled | madvise | elsewhere, operator kernel command line over Kconfig always |
 | THP | defrag, khugepaged/max_ptes_none | defer+madvise, 409 | elsewhere, `thp.conf`, `thp-shrinker.conf` (cachyos-settings); M5 |
 | THP | shmem_enabled, khugepaged/defrag, max_ptes_swap | advise, 1, 64 | default: no userspace writer found |
@@ -486,9 +487,9 @@ plan). Every value is a live read of 2026-11-24.
 | cgroup | bounded-build.slice, bounded-workload.slice | 75%/40G, 50%/60%/12G | here |
 | cgroup | terminal tab scopes | MemoryMax 16G, MemorySwapMax 2G | elsewhere, the terminal tab-scope OOM drop-in (private package) |
 | cgroup | PSI | enabled | default (Kconfig PSI=y) |
-| oomd | SwapUsedLimit | 90% | here, `oomd.conf.d/95-custom-cachyos-system-tuning.conf` |
+| oomd | SwapUsedLimit | 90% | custom-disk-swap, `oomd.conf.d/95-custom-disk-swap.conf` |
 | oomd | DefaultMemoryPressureLimit, duration | 60%, 30s | default (systemd) |
-| oomd | ManagedOOMSwap=kill | -.slice, system.slice | here (-.slice); elsewhere (system.slice, cachyos-settings) |
+| oomd | ManagedOOMSwap=kill | -.slice, system.slice | custom-disk-swap (-.slice); elsewhere (system.slice, cachyos-settings) |
 | oomd | ManagedOOMMemoryPressure | system.slice 80%; bounded-workload 70% 30s | elsewhere (cachyos-settings); here (bounded-workload) |
 | oomd | ManagedOOMPreference | session.slice omit; tab scopes avoid | elsewhere (cachyos-settings; the terminal tab-scope OOM drop-in) |
 | Block | scheduler | kyber, kyber, mq-deadline | elsewhere, `60-ioschedulers.rules` (cachyos-settings) |
@@ -515,18 +516,18 @@ command line, then `systemd-tmpfiles --boot` and udev writes.
 
 | Key | Setters in load order | Live | Owner and resolution |
 |---|---|---|---|
-| vm.swappiness | `70-cachyos-settings.conf:4` 100; `30-zram.rules:13` 150 on zram0 init (inert, no zram); `99-swap-reclaim.conf:29` 150 | 150 | this package |
-| vm.page-cluster | `70-cachyos-settings.conf:20` 0; `99-swap-reclaim.conf:30` 0 | 0 | this package; kept because the rationales differ (zram against zswap) and the cachyos comment points to 1 for SSD swap |
+| vm.swappiness | `70-cachyos-settings.conf:4` 100; `30-zram.rules:13` 150 on zram0 init (inert, no zram); `99-swap-reclaim.conf:29` 150 | 150 | custom-disk-swap |
+| vm.page-cluster | `70-cachyos-settings.conf:20` 0; `99-swap-reclaim.conf:30` 0 | 0 | custom-disk-swap; kept because the rationales differ (zram against zswap) and the cachyos comment points to 1 for SSD swap |
 | vm.vfs_cache_pressure | `70-cachyos-settings.conf:8` 50; `99-vfs-cache-pressure.conf:16` 100 | 100 | this package |
 | vm.max_map_count | `10-arch.conf:8` 1048576; `60-elasticsearch.conf:1` 262144; `99-max-map-count.conf:11` 1048576 | 1048576 | this package |
 | fs.inotify.* | `10-arch.conf:3-4` 1024, 524288; `99-inotify-limits.conf:8-9` 1152, 647168 | 1152, 647168 | this package |
 | vm.watermark_boost_factor | page_alloc.c 15000; CachyOS patch 0; `99-free-memory-reserve.conf:31` 0 | 0 | this package pins the live value |
 | fs.file-max | `70-cachyos-settings.conf:44`; `99-network-performance.conf:41` | 2097152 | outside this package; eirikr-network repeats the cachyos value (decision D6) |
 | kernel.nmi_watchdog, kernel.panic | `20-panic-sysctls.conf:15` -1; `70-cachyos-settings.conf:28` 0; `99-panic-readable.conf:7,20` 10 and 1 | 10, 1 | outside this package; eirikr-crash-forensics wins deliberately |
-| zswap parameters | Kconfig; command line (absent); `30-zram.rules:14` N (inert); tmpfiles lines 41-44 | Y, zstd, 25, Y | this package; only max_pool_percent differs from Kconfig |
-| zram device | `/usr/lib/systemd/zram-generator.conf:1-3` zram0 = ram; `/etc/systemd/zram-generator.conf` empty | none | this package; zram-generator reads only the first file found |
+| zswap parameters | Kconfig; command line (absent); `30-zram.rules:14` N (inert); tmpfiles lines 41-44 | Y, zstd, 25, Y | custom-disk-swap; only max_pool_percent differs from Kconfig |
+| zram device | `/usr/lib/systemd/zram-generator.conf:1-3` zram0 = ram; `/etc/systemd/zram-generator.conf` empty | none | custom-disk-swap; zram-generator reads only the first file found |
 | THP enabled, defrag | Kconfig always; cmdline madvise; `thp.conf:3` defer+madvise | madvise, defer+madvise | operator (enabled), cachyos-settings (defrag) |
-| ManagedOOMSwap | `-.slice.d/10-managed-oom-swap.conf` kill; `system.slice.d/10-oomd-per-slice-defaults.conf:2` kill | kill on both | nested, see below; the root entry is the one that covers user.slice and bounded.slice |
+| ManagedOOMSwap | `-.slice.d/10-managed-oom-swap.conf` kill; `system.slice.d/10-oomd-per-slice-defaults.conf:2` kill | kill on both | custom-disk-swap (root entry); nested, see below; the root entry is the one that covers user.slice and bounded.slice |
 | journald SystemMaxUse | `00-journal-size.conf:2` 50M; `50-custom-cachyos-system-tuning.conf` 1536M | 1536M | this package |
 | I/O scheduler | `60-ioschedulers.rules:7,11` | kyber, mq-deadline | cachyos-settings; this package ships none |
 
@@ -554,7 +555,7 @@ command line, then `systemd-tmpfiles --boot` and udev writes.
    disk slots. The pool cap (25%) holds more than the slot capacity, so slots,
    not the cap, bound the tier; at slot exhaustion zswap cannot store and
    reclaim falls to file pages.
-3. Swap "used" includes zswap entries, so oomd's SwapUsedLimit (90% of 64 GiB)
+3. Swap "used" includes zswap entries, so oomd's SwapUsedLimit (90% of 80 GiB)
    and each cgroup's MemorySwapMax count pages that sit compressed in RAM.
    Measured: a terminal tab scope read `memory.swap.current` 1023 MB with
    `zswapped` 863 MB and a lifetime `zswpwb` of 2,497 pages (10 MB), so at
