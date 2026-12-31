@@ -216,3 +216,19 @@ logs.
 Unless otherwise noted, the MIT license applies to the files under
 `local/qwen-lab` only. It is not a statement about the rest of the PKGBUILDS
 repository, which is a collection of independently licensed packages.
+
+## Profile installation and updates
+
+The recipe lists each TOML file and the panel HTML as local sources. The
+profile set comes from the pinned archive in PKGBUILDS at e448600. The
+panel matches that archive's index byte for byte. The loader resolves a
+leading tilde in model and projector paths against the invoking home.
+The reference server profiles use localhost for loopback. Check local
+name resolution before comparing clients that assume a specific IP family.
+
+Setup looks for TOML files immediately under the shared profiles directory.
+A nested profiles directory leaves the setup glob empty. Each packaged
+filename therefore maps directly to one setup input. Setup keeps existing
+user profiles. Compare those separately after changing a packaged profile.
+Pacman tracks edits to the shell environment fragment through its backup
+list. Package checks validate the input structure without loading a model.

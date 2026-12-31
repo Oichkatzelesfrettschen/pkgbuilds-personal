@@ -1,0 +1,54 @@
+description = """
+RECOMMENDED. The configuration this lab ends on, and what `qwen-lab-serve`
+selects: Q2_K_XL with every block on the card and the vision tower in host
+memory. The vLLM arms A and B are offload baselines rather than alternatives to
+this; see the roster at the top of 06-results-matrix.md.
+
+The projector costs 917 MiB of device memory and is charged whatever the layer
+count, which on a 12282 MiB card is about six blocks. Blocks near the top are
+worth roughly 2x each, so a projector on the device is paid for in the most
+expensive currency the card has: the same checkpoint serves 17.08 tok/s at the
+best on-device placement and 33.82 with the tower on the host, at 9720 MiB
+either way. The tower runs once per image during prefill, not once per token, so
+what moves to the host is latency on image requests and nothing else. An earlier
+version of this profile paired -ngl 99 with --mmproj and never loaded at all:
+the projector is allocated after the text model, and the process aborts inside
+clip_init.
+
+n-gpu-layers auto rather than 99 or all. Both of those disable
+common_fit_params, which is what adapts the placement to the memory that exists;
+'all' resolves to -2 and aborts fitting exactly as 99 does. At a 64 MiB margin
+auto reaches the same 9720 MiB and the same rate as all -- 36.35 against 34.18,
+inside run-to-run spread -- and unlike all it loads rather than aborting when
+another process takes 900 MiB.
+
+Against Q4_K_M split at ngl 38, which occupies the same 9.7 GiB of card, this
+serves 9.8x the tokens per second at equal quality on every task both
+checkpoints complete.
+"""
+backend = "llamacpp"
+model = "~/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4ca720788d1e01f1bff70c033e0d0028fd02e502/Qwen3.8-27B-UD-Q2_K_XL.gguf"
+port = 8807
+pin_budget_gib = 1.0
+vram_budget_gib = 10.0
+streamed_gib_per_traversal = 0.0
+
+[args]
+alias = "qwen38"
+# auto keeps common_fit_params in charge. An explicit count, including 'all',
+# turns it off and aborts instead of adapting.
+n-gpu-layers = "auto"
+# The margin is a throughput dial: with the projector on the device, 1024 MiB of
+# it cost 6.10 tok/s against 13.58 at 128.
+fit-target = 64
+threads = 6
+ctx-size = 16384
+cache-type-k = "q8_0"
+cache-type-v = "q8_0"
+parallel = 1
+flash-attn = "on"
+mmproj = "~/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4ca720788d1e01f1bff70c033e0d0028fd02e502/mmproj-F16.gguf"
+# The tower is loaded but not offloaded. Vision stays available and every block
+# stays on the card.
+no-mmproj-offload = true
+host = "localhost"

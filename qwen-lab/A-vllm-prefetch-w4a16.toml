@@ -1,0 +1,50 @@
+description = """
+Test A. Weights held in pinned host memory and copied layer-wise into bounded
+VRAM buffers by an explicit asynchronous prefetch, computed entirely on the GPU.
+This is the mechanism the request actually describes: host-backed storage with
+GPU-only arithmetic. For a dense model the access order is known in advance --
+layer 0, then 1, then 2 -- so bulk copies issued a layer ahead beat any
+fault-driven or on-demand scheme, which can only react after the access.
+"""
+backend = "vllm"
+model = "dbirks/Qwen3.8-27B-W4A16-AutoRound"
+port = 8801
+
+# 19.45 GiB of INT4 weights against 12 GiB of VRAM, so roughly two thirds of the
+# 64 decoder layers must live in host memory. Group size 3 with 2 per group
+# offloads layers 1,2, 4,5, 7,8 and so on.
+pin_budget_gib = 13.0
+vram_budget_gib = 10.0
+# Measured, not estimated: vLLM reported "Total GPU memory saved: 8.2694 GB"
+# for this configuration, which is 7.70 GiB and is the byte count that actually
+# crosses PCIe each traversal. The static buffer pool costs a further 0.25 GB of
+# VRAM. At 24.06 GiB/s that caps decode near 3.12 traversals per second.
+streamed_gib_per_traversal = 8.77
+
+[env]
+# vLLM's V2 model runner has been observed to accept weight-offload
+# configuration and load every weight into VRAM anyway, with no offload line in
+# the log. Pinning V1 keeps the configuration meaningful; run_probe is what
+# confirms it took effect.
+VLLM_USE_V2_MODEL_RUNNER = "0"
+
+[args]
+served-model-name = "qwen38-prefetch"
+offload-backend = "prefetch"
+offload-group-size = 3
+offload-num-in-group = 2
+# One layer of lookahead is the smallest window that still overlaps transfer
+# with compute, and each extra step costs another layer's staging buffer.
+offload-prefetch-step = 1
+# The checkpoint carries a vision tower this lab never exercises; excluding it
+# frees both VRAM and KV capacity.
+language-model-only = true
+max-model-len = 4096
+max-num-seqs = 1
+kv-cache-dtype = "fp8"
+gpu-memory-utilization = 0.85
+# Graph capture takes a separate allocation during startup that
+# gpu-memory-utilization does not govern. Eager execution removes that variable
+# while fitting; whether capture pays for itself here is measured afterwards.
+enforce-eager = true
+reasoning-parser = "qwen3"

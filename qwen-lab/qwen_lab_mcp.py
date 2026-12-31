@@ -201,7 +201,11 @@ class Profile:
 
 
 def _load_profile(name):
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", name):
+        raise ValueError("expected a profile basename")
     path = PROFILES / (name if name.endswith(".toml") else f"{name}.toml")
+    if path.resolve().parent != PROFILES.resolve():
+        raise ValueError("profile resolves outside the profile directory")
     if not path.exists():
         available = sorted(p.stem for p in PROFILES.glob("*.toml"))
         raise FileNotFoundError(f"no profile {name!r}; available: {available}")
@@ -209,6 +213,11 @@ def _load_profile(name):
     missing = [k for k in ("backend", "model", "port") if k not in raw]
     if missing:
         raise ValueError(f"profile {name} is missing required keys: {missing}")
+    if raw["model"].startswith("~/"):
+        raw["model"] = os.path.expanduser(raw["model"])
+    args = raw.get("args", {})
+    if isinstance(args.get("mmproj"), str) and args["mmproj"].startswith("~/"):
+        args["mmproj"] = os.path.expanduser(args["mmproj"])
     return Profile(
         name=path.stem, path=path, raw=raw,
         backend=raw["backend"], model=raw["model"], port=int(raw["port"]),

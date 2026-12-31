@@ -1,0 +1,34 @@
+description = """
+Test B. Same checkpoint as A, same runtime, different mechanism: the host
+allocation is pinned and the parameter is replaced by an accelerator-visible
+view of it, so the GPU reads weights across PCIe as it needs them rather than
+receiving them in bulk beforehand. No staging buffer is required, which is what
+makes this the fallback when a packed quantisation module will not tolerate
+having its parameter storage swapped, or when the staging buffer itself is what
+prevents the model from fitting.
+
+A against B is the only strictly controlled mechanism comparison in the matrix:
+one checkpoint, one runtime, one variable.
+"""
+backend = "vllm"
+model = "dbirks/Qwen3.8-27B-W4A16-AutoRound"
+port = 8802
+pin_budget_gib = 13.0
+vram_budget_gib = 10.0
+streamed_gib_per_traversal = 10.0
+
+[env]
+VLLM_USE_V2_MODEL_RUNNER = "0"
+
+[args]
+served-model-name = "qwen38-uva"
+offload-backend = "uva"
+# A ceiling on what may be offloaded, not an exact allocation.
+cpu-offload-gb = 10
+language-model-only = true
+max-model-len = 4096
+max-num-seqs = 1
+kv-cache-dtype = "fp8"
+gpu-memory-utilization = 0.85
+enforce-eager = true
+reasoning-parser = "qwen3"

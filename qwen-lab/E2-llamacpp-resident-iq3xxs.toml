@@ -1,0 +1,32 @@
+description = """
+Test E. The full-resident control, and the arm most likely to win outright at
+batch one. IQ3_XXS is 10.93 GB and fits inside 12 GiB with a constrained
+context, so there is no per-token PCIe weight path at all and decode is bounded
+by VRAM bandwidth in the hundreds of GB/s rather than by 24 GiB/s over the bus.
+
+That makes the real question not which streaming mechanism is fastest but
+whether streaming is worth its cost: a higher-quality W4A16 checkpoint with
+host spill against a lower-bit quant held entirely in VRAM. Deciding that needs
+output quality alongside latency, because this arm buys its speed with
+quantisation error.
+"""
+# IQ3_XXS is 10.93 GB, or 10.18 GiB of weights, against roughly 10.6 GiB free
+# once the compositor has taken its share. That leaves under half a GiB for KV
+# cache, CUDA context, and compute buffers, so this arm runs at 2048 context and
+# is expected to be tight. If preflight blocks it, that is the correct answer:
+# on this card with a desktop running, Q2_K_XL is the fully resident arm and
+# IQ3_XXS is the one that does not fit. Do not force it through.
+backend = "llamacpp"
+model = "~/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4ca720788d1e01f1bff70c033e0d0028fd02e502/Qwen3.8-27B-UD-IQ3_XXS.gguf"
+port = 8806
+pin_budget_gib = 1.0
+vram_budget_gib = 10.4
+streamed_gib_per_traversal = 0.0
+
+[args]
+alias = "qwen38-resident-iq3"
+n-gpu-layers = "all"
+ctx-size = 2048
+parallel = 1
+flash-attn = "on"
+host = "localhost"
