@@ -1,6 +1,6 @@
 # Maintainer: Oichkatzelesfrettschen <151315375+Oichkatzelesfrettschen@users.noreply.github.com>
 pkgname=custom-cachyos-system-tuning
-pkgver=1.14.0
+pkgver=1.14.1
 pkgrel=1
 pkgdesc="Workstation pressure policy: bounded memory, storage inventory, scratch, and derived caches"
 arch=('any')
@@ -37,6 +37,7 @@ source=(
   '99-free-memory-reserve.conf'
   '99-max-map-count.conf'
   'bounded-workload.slice'
+  'bounded-workload-oomd.conf'
   'bounded-workload'
   'storage-inventory'
   'srv-scratch.conf'
@@ -62,6 +63,7 @@ sha256sums=('c996c9df3b560f2382a0d683ef605222b7acf18be60473dd44dd4c379a2c2faa'
             'f95e3225b68bedeeeb0eb4be031931c1e6a9099331ebafb31867de273da2aba1'
             '976f6e4041bfcb1290df2928b5e06ec72fc0bb0bca05f4b58ab07af0a72ad0fb'
             'a65cefdcd4234a5db2fd1502b571320d064a716aa4a311495e06c1db7cd8048e'
+            '35adb6052ba9d7a66bfe76e1cb4d521e4cbdadf257500e4cd822cda8ce890902'
             '610e33f2d421f899b50ad89b4c7343cc5ed9884ce65bdb27cb8e7959140be1a8'
             'b108c10b66ac5dd9890b174c77500aa075b36ff4b52e721bb4e13315d5ec0cdb'
             '5ecdbca1c5940790f213980dba0d1d5eb106d0a600a501d0bf28be519e9cde72'
@@ -105,6 +107,9 @@ package() {
   # ===== user workloads: separate heavy jobs from terminal scopes =====
   install -Dm644 "${srcdir}/bounded-workload.slice" \
     "${pkgdir}/usr/lib/systemd/user/bounded-workload.slice"
+  # The drop-in outranks the per-slice default that cachyos-settings generates.
+  install -Dm644 "${srcdir}/bounded-workload-oomd.conf" \
+    "${pkgdir}/usr/lib/systemd/user/bounded-workload.slice.d/50-${pkgname}.conf"
   install -Dm755 "${srcdir}/bounded-workload" \
     "${pkgdir}/usr/bin/bounded-workload"
   install -Dm755 "${srcdir}/storage-inventory" \
