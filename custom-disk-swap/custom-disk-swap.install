@@ -16,7 +16,7 @@ _adopt_moved_zram_config() {
     # it as .pacnew. Take the new text when the kept file is the unedited one of
     # custom-cachyos-system-tuning 1.13.0; an edited file stays with its .pacnew.
     _conf=${1:-/etc/systemd/zram-generator.conf}
-    if [ -f "$_conf.pacnew" ] && [ -f "$_conf" ] && [ ! -L "$_conf" ] &&
+    if [ -f "$_conf.pacnew" ] && [ -f "$_conf" ] && [ ! -L "$_conf" ] && [ ! -L "$_conf.pacnew" ] &&
         [ "$(sha256sum <"$_conf")" = "f6dfce5d5284edaf3527a795e3fbb7ec444429e642116a4311390d4f2055535c  -" ]; then
         mv -f -- "$_conf.pacnew" "$_conf"
     fi
@@ -59,7 +59,7 @@ post_remove() {
     cat <<'EOF'
 ==> custom-disk-swap removed.
 ==> Active swap stays on until the next boot; both swap files stay on disk.
-==> The cachyos-settings defaults (zram at the size of RAM, swappiness 100)
-==> apply from the next boot.
+==> The cachyos-settings defaults apply from the next boot: zram at the size of
+==> RAM and zswap off.
 EOF
 }

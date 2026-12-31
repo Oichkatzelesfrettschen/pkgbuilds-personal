@@ -185,8 +185,8 @@ values only a load window can decide into measurement plans.
 
 - Value: `SwapUsedLimit = 90%` and `ManagedOOMSwap=kill` on `-.slice`.
 - Justification: oomd acts only when memory and swap both exceed the limit and
-  kills only a cgroup holding over 5% of total swap. With 64 GiB of swap the limit
-  sits at 57.6 GiB. Budgets on the workloads, not this limit, bound pressure.
+  kills only a cgroup holding over 5% of total swap. With 80 GiB of swap the limit
+  sits at 72 GiB. Budgets on the workloads, not this limit, bound pressure.
 - Falsifier: a 40%-style limit's symptom, an oomd candidate dump repeated without a
   kill, or a global kernel OOM with swap under 90% used.
 - Verdict: confirmed.
@@ -196,7 +196,7 @@ values only a load window can decide into measurement plans.
 - Value: `MemoryHigh = 75%`, `MemorySwapMax = 40G`, no `MemoryMax`.
 - Justification: 75% of 62.7 GiB is 47.0 GiB (measured 50478018560 bytes),
   leaving 15.7 GiB for the desktop. 40 GiB is 1.43 times the 28 GiB
-  Android-build swap peak and 62.5% of total swap, so one build cannot take every
+  Android-build swap peak and half of total swap, so one build cannot take every
   slot. Above 20 GiB slots free on swap-in (`mem_cgroup_swap_full`).
 - Falsifier: a build stalling on `memory.high` throttling (slice
   `memory.events` `high` count rising with PSI `full` above a few percent), or
@@ -421,7 +421,8 @@ documents. No claim below rests on them. S22 searched the owner's three document
 ## Reconciliation per value
 
 Recommendations: K kernel default, D kernel documentation, A Arch Wiki, C
-CachyOS, P this package. "Refuted" names the source whose mechanism or target
+CachyOS, P this package, and for swap, zswap, zram and oomd custom-disk-swap,
+which holds those values since 1.14.0. "Refuted" names the source whose mechanism or target
 does not hold here.
 
 | Value | Recommendations | Mechanism | Verdict | Chosen | Falsifier |
@@ -526,7 +527,7 @@ command line, then `systemd-tmpfiles --boot` and udev writes.
 | zswap parameters | Kconfig; command line (absent); `30-zram.rules:14` N (inert); tmpfiles lines 41-44 | Y, zstd, 25, Y | custom-disk-swap; only max_pool_percent differs from Kconfig |
 | zram device | `/usr/lib/systemd/zram-generator.conf:1-3` zram0 = ram; `/etc/systemd/zram-generator.conf` empty | none | custom-disk-swap; zram-generator reads only the first file found |
 | THP enabled, defrag | Kconfig always; cmdline madvise; `thp.conf:3` defer+madvise | madvise, defer+madvise | operator (enabled), cachyos-settings (defrag) |
-| ManagedOOMSwap | `-.slice.d/10-managed-oom-swap.conf` kill; `system.slice.d/10-oomd-per-slice-defaults.conf:2` kill | kill on both | nested, see below; the root entry is the one that covers user.slice and bounded.slice |
+| ManagedOOMSwap | `-.slice.d/10-managed-oom-swap.conf` kill; `system.slice.d/10-oomd-per-slice-defaults.conf:2` kill | kill on both | custom-disk-swap (root entry); nested, see below; the root entry is the one that covers user.slice and bounded.slice |
 | journald SystemMaxUse | `00-journal-size.conf:2` 50M; `50-custom-cachyos-system-tuning.conf` 1536M | 1536M | this package |
 | I/O scheduler | `60-ioschedulers.rules:7,11` | kyber, mq-deadline | cachyos-settings; this package ships none |
 
@@ -554,7 +555,7 @@ command line, then `systemd-tmpfiles --boot` and udev writes.
    disk slots. The pool cap (25%) holds more than the slot capacity, so slots,
    not the cap, bound the tier; at slot exhaustion zswap cannot store and
    reclaim falls to file pages.
-3. Swap "used" includes zswap entries, so oomd's SwapUsedLimit (90% of 64 GiB)
+3. Swap "used" includes zswap entries, so oomd's SwapUsedLimit (90% of 80 GiB)
    and each cgroup's MemorySwapMax count pages that sit compressed in RAM.
    Measured: a terminal tab scope read `memory.swap.current` 1023 MB with
    `zswapped` 863 MB and a lifetime `zswpwb` of 2,497 pages (10 MB), so at

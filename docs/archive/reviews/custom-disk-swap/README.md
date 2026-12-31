@@ -12,8 +12,26 @@ checked against the files.
 | The migration section reads as if it described this move | Iceman | fixed: a section of its own for 1.14.0 |
 | `systemd-oomd` keeps the removed limit until the next boot | Iceman | fixed: `post_remove` restarts a running daemon |
 | The oomd limit shrinks with an absent tier | Andorra | documented in the README with the three figures |
-| `README.md` points at a missing `docs/SYSTEM.md` | Andorra | refuted: the file is at the root of the repository |
+| `README.md` points at a missing `docs/SYSTEM.md` | Andorra, Neon | fixed here and in the root `README.md`; a first refutation of it was wrong. `AGENTS.md` names the same path and waits for the owner |
 | The new comment on zswap slots changes a rationale | Iceman | kept: 15.7 GiB at 4.2 to 4.8 holds 66 to 75 GiB, and the slots are 80 GiB since 2026-11-29 |
 | The upgrade needs handling for `99-swap-reclaim.conf` as well | Iceman | refuted by the transaction test: its bytes are unchanged, so pacman writes no `.pacnew`, and an edited file survives |
+
+## Neon high on commit 96a62ea (fix first)
+
+| Finding | Disposition |
+|---|---|
+| A second or empty assignment, or a key in another section, passes the unit test | fixed: each key is read from its section and must stand there once; 21 of 21 planted faults fail |
+| The transaction test never runs the scriptlet's function, nor edits the zram file | fixed: both, with checks for the three former paths and `.pacsave` |
+| The transaction test skips dependencies | documented in its header; the dependency on the mount is a line of the `PKGBUILD` |
+| Answering yes to the conflict question removes the tuning package | documented in the README |
+| Stale owners and shares of 64 GiB in `SYSTEM.md` | fixed |
+| A symbolic link as `.pacnew` would be adopted | fixed |
+| `ensure-swapfile` started by hand has no mount check | kept: its two callers check, and the script is no command for users |
+| `cachyos-settings` 1:1.5.0 adds an `xswap` tier on a kernel that offers it | confirmed from `xswap-generator`; masked |
+| A missing 980 PRO delays the boot by up to 90 s | outside this change: the mount belongs to `custom-fast-temporary-directories` |
+| The oomd victim floor falls to 0.8 GiB with the spill tier alone | documented with the limit in the README |
+
+Hosted CI did not start: the account was locked for billing. Its steps ran locally on the final commit: scrub check, shellcheck at error severity,
+`.SRCINFO` checks and both builds with their tests. The owner ruled to merge without it (2026-12-31). The hosted Codex round was not requested.
 
 Not run: the installation on the host, and a boot with it.

@@ -10,6 +10,7 @@ pkgbase = custom-disk-swap
 	checkdepends = util-linux
 	depends = custom-fast-temporary-directories
 	depends = cachyos-settings
+	depends = coreutils
 	depends = procps-ng
 	depends = sh
 	depends = systemd
@@ -40,7 +41,7 @@ pkgbase = custom-disk-swap
 	sha256sums = 4c46b16a313e671a129a273ea7138be81ceee2f25c4a5b6fdc14f3e7fd0a1878
 	sha256sums = e52c6d0427c8b415cd52225be379efc98028412b8a7f22a0da052935cac26b15
 	sha256sums = 091002fbf0ec6a6ff82422aead87804b6c8ce67f3899e3bf26ddc6808f944c08
-	sha256sums = 5012fdfa4a0fe35f85492a3f183c70aff5b8976e66036e585cde6d42c17461a1
-	sha256sums = 5d160a19cf92f7d95a19cdf125d9a2bcb8c08d513686ad3df097adb0676abd88
+	sha256sums = 44bef2eb6c1a1782d0e7a4a59a1dc66faba6f4b6732b5c7fad2ee98d2fc2e84f
+	sha256sums = 8604777964a40efaec1d520f1546b834b56633e74dad73a3a25276206143bd1c
 
 pkgname = custom-disk-swap

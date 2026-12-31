@@ -6,5 +6,5 @@ sensor configuration, crash forensics, shell, git and editor configuration,
 desktop ricing and small hardware tools. None of these has an upstream release;
 each configuration value is documented with the measurement that justifies it.
 
-Hardware and the evidence behind each setting: [docs/SYSTEM.md](docs/SYSTEM.md).
+Hardware and the evidence behind each setting: [custom-cachyos-system-tuning/SYSTEM.md](custom-cachyos-system-tuning/SYSTEM.md).
 Rules: [AGENTS.md](AGENTS.md). Origin of each recipe: [PROVENANCE.tsv](PROVENANCE.tsv).

@@ -10,7 +10,7 @@ license=('GPL-3.0-only')
 # custom-fast-temporary-directories owns srv-fasttmp.mount, on which the first
 # swap tier lives. cachyos-settings is the baseline these files override;
 # zram-generator reads the file that turns zram off.
-depends=('custom-fast-temporary-directories' 'cachyos-settings' 'procps-ng' 'sh' 'systemd' 'util-linux' 'zram-generator')
+depends=('custom-fast-temporary-directories' 'cachyos-settings' 'coreutils' 'procps-ng' 'sh' 'systemd' 'util-linux' 'zram-generator')
 checkdepends=('systemd' 'util-linux')
 # These files belonged to custom-cachyos-system-tuning through 1.13.0.
 conflicts=('custom-cachyos-system-tuning<1.14.0')
@@ -39,8 +39,8 @@ sha256sums=('14d4a8e637c9bd9aa1ac2be02ad012fcdae180cddc9f22092739f000d3332621'
             '4c46b16a313e671a129a273ea7138be81ceee2f25c4a5b6fdc14f3e7fd0a1878'
             'e52c6d0427c8b415cd52225be379efc98028412b8a7f22a0da052935cac26b15'
             '091002fbf0ec6a6ff82422aead87804b6c8ce67f3899e3bf26ddc6808f944c08'
-            '5012fdfa4a0fe35f85492a3f183c70aff5b8976e66036e585cde6d42c17461a1'
-            '5d160a19cf92f7d95a19cdf125d9a2bcb8c08d513686ad3df097adb0676abd88')
+            '44bef2eb6c1a1782d0e7a4a59a1dc66faba6f4b6732b5c7fad2ee98d2fc2e84f'
+            '8604777964a40efaec1d520f1546b834b56633e74dad73a3a25276206143bd1c')
 
 check() {
     sh "$srcdir/test-swap-units.sh" "$srcdir"
@@ -51,6 +51,9 @@ package() {
 
     install -Dm644 "$srcdir/99-swap-reclaim.conf" "$pkgdir/etc/sysctl.d/99-swap-reclaim.conf"
     install -Dm644 "$srcdir/zram-generator.conf" "$pkgdir/etc/systemd/zram-generator.conf"
+    # A link to /dev/null masks a generator (systemd.generator(7)).
+    install -d "$pkgdir/etc/systemd/system-generators"
+    ln -s /dev/null "$pkgdir/etc/systemd/system-generators/xswap-generator"
     install -Dm644 "$srcdir/zswap.conf" "$pkgdir/usr/lib/tmpfiles.d/$pkgname-zswap.conf"
 
     install -Dm755 "$srcdir/ensure-swapfile" "$pkgdir/usr/lib/$pkgname/ensure-swapfile"

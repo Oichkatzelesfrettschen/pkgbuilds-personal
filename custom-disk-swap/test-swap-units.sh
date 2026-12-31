@@ -23,27 +23,39 @@ done
 systemd-analyze verify --man=no --root="$work/root" \
     srv-fasttmp-swapfile.swap srv-data-swapfile.swap
 
+# The value of KEY in SECTION of a unit file; every assignment prints one line, so
+# a second one, an empty reset or a key in another section changes the output.
+get() {
+    awk -v s="[$2]" -v k="$3=" '/^\[/ { on = ($0 == s) } on && index($0, k) == 1 { print "=" substr($0, length(k) + 1) }' "$src/$1"
+}
+want() {
+    [ "$(get "$1" "$2" "$3")" = "=$4" ] || fail "$1: [$2] $3 is not exactly '$4'"
+}
 for m in fasttmp data; do
-    case $m in fasttmp) s=custom-fast-swapfile.service ;; data) s=custom-data-swapfile.service ;; esac
-    for u in "$s" "srv-$m-swapfile.swap"; do
-        grep -Fxq "ConditionPathIsMountPoint=/srv/$m" "$src/$u" ||
-            fail "$u can act on the root filesystem when /srv/$m is not mounted"
-    done
+    swap=srv-$m-swapfile.swap
     # ensure-swapfile without arguments makes /srv/fasttmp/swapfile.
     case $m in
-        fasttmp) want='ExecStart=/usr/lib/custom-disk-swap/ensure-swapfile' ;;
-        data) want='ExecStart=/usr/lib/custom-disk-swap/ensure-swapfile /srv/data/swapfile 16G swap-mx500' ;;
+        fasttmp) s=custom-fast-swapfile.service args='' prio=50 discard=discard ;;
+        data) s=custom-data-swapfile.service args=' /srv/data/swapfile 16G swap-mx500' prio=10 discard=discard=once ;;
     esac
-    grep -Fxq "$want" "$src/$s" || fail "$s makes another file than $m/swapfile"
-    for key in Requires After; do
-        grep -Fxq "$key=$s" "$src/srv-$m-swapfile.swap" || fail "srv-$m-swapfile.swap: $key=$s missing"
-    done
-    grep -Fxq "What=/srv/$m/swapfile" "$src/srv-$m-swapfile.swap" || fail "$m: wrong file"
+    want "$s" Unit ConditionPathIsMountPoint "/srv/$m"
+    want "$s" Unit RequiresMountsFor "/srv/$m"
+    want "$s" Unit DefaultDependencies no
+    want "$s" Unit Before "$swap"
+    want "$s" Service Type oneshot
+    want "$s" Service RemainAfterExit yes
+    want "$s" Service ExecStart "/usr/lib/custom-disk-swap/ensure-swapfile$args"
+    want "$swap" Unit ConditionPathIsMountPoint "/srv/$m"
+    want "$swap" Unit Requires "$s"
+    want "$swap" Unit After "$s"
+    want "$swap" Swap What "/srv/$m/swapfile"
+    want "$swap" Swap Priority "$prio"
+    want "$swap" Swap Options "$discard"
 done
-grep -Fq 'swapfile=${1:-/srv/fasttmp/swapfile}' "$src/ensure-swapfile" || fail "ensure-swapfile: other default path"
-fast=$(sed -n 's/^Priority=//p' "$src/srv-fasttmp-swapfile.swap")
-data=$(sed -n 's/^Priority=//p' "$src/srv-data-swapfile.swap")
-[ "$fast" -gt "$data" ] || fail "the spill tier would fill before the fast tier"
+[ "$(grep -E '^swapfile=' "$src/ensure-swapfile")" = 'swapfile=${1:-/srv/fasttmp/swapfile}' ] ||
+    fail "ensure-swapfile: other default path"
+[ "$(awk '$1 == "w!" { print $2, $7 }' "$src/zswap.conf" | sed 's#/sys/module/zswap/parameters/##' | tr '\n' ' ')" = \
+    'compressor zstd max_pool_percent 25 shrinker_enabled Y enabled Y ' ] || fail "zswap.conf: other values"
 if grep -Eq '^[[:space:]]*\[zram' "$src/zram-generator.conf"; then
     fail "zram and zswap would both be active"
 fi
