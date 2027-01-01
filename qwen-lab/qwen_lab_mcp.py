@@ -41,6 +41,8 @@ from dataclasses import dataclass, field
 from difflib import get_close_matches
 from pathlib import Path
 
+import model_gate
+
 try:
     # mcp 2.x renamed the high-level server; the decorator and run() shapes match.
     from mcp.server import MCPServer as _Server
@@ -572,6 +574,12 @@ def run_launch(profile: str, overrides: dict | None = None,
     if overrides:
         p.args = {**p.args, **overrides}
 
+    try:
+        # A later export wins, so a profile's own env cannot lift the gate. force does not reach it either.
+        network = model_gate.gate(p.backend, p.model, p.args, LAB)
+    except (PermissionError, ValueError) as refusal:
+        return json.dumps({"launched": False, "reason": str(refusal)}, indent=2)
+
     gate = json.loads(lab_preflight(profile))
     if gate["blockers"] and not force:
         return json.dumps({"launched": False, "reason": "preflight blocked",
@@ -582,7 +590,7 @@ def run_launch(profile: str, overrides: dict | None = None,
     rdir.mkdir(parents=True, exist_ok=True)
     argv = _argv(p)
 
-    env_lines = "\n".join(f"export {k}={shlex.quote(v)}" for k, v in p.env.items())
+    env_lines = "\n".join(f"export {k}={shlex.quote(v)}" for k, v in {**p.env, **network}.items())
     launch = f"""#!/usr/bin/env bash
 # Generated for run {run_id}. This file is the provenance of what actually ran.
 set -uo pipefail

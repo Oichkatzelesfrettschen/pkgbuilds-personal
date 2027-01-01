@@ -232,3 +232,15 @@ filename therefore maps directly to one setup input. Setup keeps existing
 user profiles. Compare those separately after changing a packaged profile.
 Pacman tracks edits to the shell environment fragment through its backup
 list. Package checks validate the input structure without loading a model.
+
+## Which models may be downloaded
+
+The package holds no model, and setup downloads none. `run_launch` reads
+`models.allow` in the lab directory, one Hugging Face repository per line.
+Setup writes it empty, which allows no download. A vLLM profile whose
+repository is neither listed nor in the local cache is refused, and a cached
+one runs offline. A llama.cpp option that names a download, such as
+`hf-repo`, `model-url` or a `-default` preset, is refused unless its
+repository is listed. `force` skips the memory checks and leaves this one in
+place. `qwen-lab-serve` takes a local file and lies outside the gate, as does
+a download started by hand.
