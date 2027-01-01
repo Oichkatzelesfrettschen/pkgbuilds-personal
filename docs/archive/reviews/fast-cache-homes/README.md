@@ -82,8 +82,8 @@ A host that still has the package keeps its links after `pacman -R`. Before `/sr
 each NAME of paru, ccache and pip: if `~/.cache/NAME` is a link, remove the link and move
 `/srv/fasttmp/cache/USER/NAME` to its place; if a tool made a real folder there, compare the two and keep what is
 wanted of the fast copy first. The same holds for `~/.cargo/registry` and `cargo-registry`. Then move the entries of
-`makepkg-sources` to `/var/cache/makepkg/sources` with `mv -n`, which leaves an entry of the same name in place; a
-build checks the sums of what it finds. An install of 1.0.0, or of an early 1.1.0 build without
+`makepkg-sources` to `/var/cache/makepkg/sources` with `mv -n`, which leaves an entry of the same name in place;
+compare what stays behind before the old folder goes. An install of 1.0.0, or of an early 1.1.0 build without
 `backup=()`, leaves the new configuration as `.pacnew`, to be merged by hand.
 
 | Finding | Reader | Disposition |
@@ -99,5 +99,7 @@ build checks the sums of what it finds. An install of 1.0.0, or of an early 1.1.
 | The memo recommends `/srv/data` for compiler caches below the ruling | opencode DeepSeek | Fixed: the recommendation is marked as superseded |
 | A dated row of the disk table was rewritten | opencode DeepSeek | Fixed: the row of 2026-12-22 reads as before |
 | Packages depend on the package, not on the mount unit | opencode DeepSeek | Fixed in the README |
+| `mv -n` leaves a twin behind that the removal then deletes | agy Helium, second pass | Fixed: the step says to compare first |
+| The change is T3 and had no T3 readers; `srcinfo-check.sh` had not run; no record | Advisor | Done: Neon high, DeepSeek and Mistral read it, the CI commands ran locally, this table |
 | - | Andorra on `990f260` | the run ended without a report |
 | - | hosted Codex on `8d10c03` | no finding |
