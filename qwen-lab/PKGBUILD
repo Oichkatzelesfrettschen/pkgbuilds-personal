@@ -17,8 +17,8 @@
 # qwen-lab-setup creates it and records the resolved versions as evidence.
 
 pkgname=qwen-lab
-pkgver=1.5.0
-pkgrel=4
+pkgver=1.6.0
+pkgrel=1
 pkgdesc="Weight-offload benchmarking harness for local LLM inference, with an MCP control surface"
 # Nothing here is compiled: the package ships Python, shell, and the two
 # bandwidth probe sources, which are built against the host CUDA and libc
@@ -38,8 +38,31 @@ optdepends=(
   'llama.cpp-cuda: the CPU-split, managed-memory, and fully-resident benchmark arms'
   'paru: install llama.cpp-cuda from the AUR'
 )
+backup=('etc/profile.d/qwen-lab.sh')
+checkdepends=('python')
+_profiles=(
+  'A-vllm-prefetch-w4a16.toml'
+  'B-vllm-uva-w4a16.toml'
+  'B2-vllm-uva-w4a16-fit.toml'
+  'C-llamacpp-split-q4km-128k.toml'
+  'C-llamacpp-split-q4km-cmp16k.toml'
+  'C-llamacpp-split-q4km.toml'
+  'D-llamacpp-managed-q4km.toml'
+  'E-llamacpp-resident-q2kxl-cmp16k.toml'
+  'E-llamacpp-resident-q2kxl.toml'
+  'E2-llamacpp-resident-iq3xxs.toml'
+  'F-llamacpp-resident-q2kxl-full.toml'
+  'K-q4km-ngl28-ctx16k.toml'
+  'K-q4km-ngl38-ctx16k.toml'
+  'P-llamacpp-split-q2kxl-cmp16k.toml'
+  'S-q2-ngl48.toml'
+  'S-q2-ngl56.toml'
+  'S-q2-ngl63.toml'
+)
 source=(
   'qwen_lab_mcp.py'
+  'model_gate.py'
+  'test_model_gate.py'
   'qwen-lab-telemetry'
   'qwen-lab-cpu-telemetry'
   'qwen-lab-cpu-summary'
@@ -47,34 +70,74 @@ source=(
   'qwen-lab-quality'
   'qwen-lab-quality-compare'
   'qwen-lab-serve'
+  'qwen-lab-fetch'
   'qwen-lab-setup'
   'qwen-lab.sh'
   'h2d.cu'
   'ddr4.c'
-  'profiles.tar'
-  'webui.tar'
+  "${_profiles[@]}"
+  'index.html'
   'README.md'
   'LICENSE'
 )
-sha256sums=('8b3ff0d0a3efb162ab9d7d15236bb4a983cfa5949d2d8c8221f5ff846a31ddbe'
+sha256sums=('8319085f18e04353c63cb90ccbbbab7b8c80422d67731df6f13c00140948ae1c'
+            '0a37478a04646a32c2f26c9b725f8543714305a78abebd2f4a024af5ed87368b'
+            'cbc5568bc07c92aca8170c269f7fe9a34386881a0cf8ee3064abc6182ab045fa'
             '59426e5f0d788dbc5a761a1cb17b0bfd216d13a27205024f61618bfe9537990a'
             '2927369e9193ce145b238605376839f93974f95d55cb5bae18d93fe0b46feb49'
             '0454c2ca1511732111c6b1ec6b1ee622208a95de7c4d1e8848182c281b8ccf97'
             '5fdcaf2cee9a2c5af95af3aa94a52843964fba71d2f983adb3ac9f9890320880'
-            '83ef0d984c3277c154c1807896cf4d834f029ee0c52d884d8f147b0cb24d0707'
+            '65cbc4c43488b55746f7442af352b38d3c1e55144508114a39367e4e73d1b152'
             '2a07c2b994ce14d5fb1163ab655c9457392d29da19560c0b574cb0a3cedb9c84'
             '95bc84a0a49d36c15ea99db94aa207a3f2d7a59dc5d7c58d10a844511e000a96'
-            'a81d62c3eacf2858bfd24e5831b248dd32bdd4d810d68bdee00b85cc93e8a894'
+            '123e305763c5e31905d024ac4a4c49e456b5333ffdb8057d75e4230ae86443db'
+            '26e40fa797cbfb470edaa6b70273e7f1e41db37ff46667bd1e1ab82b884f828c'
             '93f3e10c1797829701151f9f1a9aa70626e745c3edcafa9504cefdd9fff12cd3'
             'e98baef36593a79ad6562eec5d0981a01ba686eed136a73ad5accc28e274b3ce'
             'eb4e32aab8272035844b5168c861ddacef90b40ac56286ee8a3efaebf5265db0'
-            '9312f4749caf750883165290643bde62d584bc0a858345e0e5860e473b9f59e4'
-            '3f30839624bbe3b31e89321ae4fc6f8964d4ebc338f424fb415d9aebe34632cf'
-            '8623be74a21efd21a78558a2944d1fd78cc4c61d6c3e912719424e116ab3ce61'
+            'd2506217ed3c83ddac46a9f68eff350a4526c8c54aa5187a9a8517ce4eae9dab'
+            'fe90066cf361240ecd8062dc4da95b9090204ef85bfe1643678e78a2ac46aeab'
+            'e5b5599a6bd14e8415c03dbb57042634954925e70062cc145fff9109ad4baf05'
+            'dcffa93c2bcae30bc5e225c08b24afc9d92e100c43b60b437291dba09a84f6b5'
+            'c678eb09ad4253308e04389324e3999f15bfc8b31dc9bab395ee5d55f64401e5'
+            '985a81f0955b7c28f5a51a4bf4441aa48bef0c90a33bcd4d8139598ff57c01da'
+            '194fc730a3eff34e43d17b17d27ce0b246ece6c401f75451be31e1ea4049e25d'
+            '4c83871cfeb0ce8c6dd845b6cf34cf8416b3e03f0eaa4ac41620e2a35ba91db4'
+            '3839ab02b09cd265297e182755416d3c0a7085d9037dcd2bfc57c2fa040f248e'
+            '1c57675348e96c65e7ab02044cea8695d992aaac250583f3511ab819c19dd573'
+            '42f7c522c36df87ade75e55fc884cf85c2a881e59bf1fd339a899e86a71a578c'
+            '94cab6b800b89c1def81f98c6ec6482a6831e037d83ba34d2ac458c5beb0d542'
+            'd289fc0283538584bf9d78e19aaebbf7e13365235953fecadd09f63088f46e9d'
+            'd729ee9fbb1ccbaea235bc74dcda49127f1ae38d17ba1badcb5abb5be5b57549'
+            '795e5c9e86b74b3ca59118fdefcc3a1bde39133e17d8ff7cb77881249c093023'
+            '3ed5c1ce43d2bb3ae271e479f0291ec9c6cef26b6495e560c7dd2b49704fcacf'
+            '1019b17e9522b19797182cfc437ad71820082635a32daf54b0d8cc72d396a613'
+            '0cddd02d2411097a2c2ae2505fc9fe9d471ab3a05c9727079c0c7222219a1cba'
+            'ceb7cc7db914c7cfcec69491dd15399085287dfad241fde753c499605c62c27b'
             '4293ec68e9ffe49bf11ae43d970c6954e258446f551bf72005f8c6da9cec1f9d')
+
+check() {
+  local PYTHON=${PYTHON:-python3}
+  "$PYTHON" -I - "${_profiles[@]}" <<'PYTHON'
+from pathlib import Path
+import sys
+import tomllib
+
+if len(sys.argv) < 2 or len(set(sys.argv[1:])) != len(sys.argv[1:]):
+    raise ValueError("expected distinct profiles")
+for name in sys.argv[1:]:
+    if Path(name).name != name or not name.endswith(".toml"):
+        raise ValueError("expected a flat TOML profile")
+    profile = tomllib.loads(Path(name).read_text())
+    if not all(profile.get(k) for k in ("backend", "model", "port")):
+        raise ValueError(f"incomplete profile {name}")
+PYTHON
+  PYTHONDONTWRITEBYTECODE=1 "$PYTHON" test_model_gate.py
+}
 
 package() {
   install -Dm755 "$srcdir/qwen_lab_mcp.py"   "$pkgdir/usr/lib/$pkgname/qwen_lab_mcp.py"
+  install -Dm644 "$srcdir/model_gate.py"     "$pkgdir/usr/lib/$pkgname/model_gate.py"
   install -Dm755 "$srcdir/qwen-lab-telemetry" "$pkgdir/usr/lib/$pkgname/scripts/qwen-lab-telemetry"
 
   # The host samplers are separate from the device sampler because the two ask
@@ -110,6 +173,7 @@ package() {
   # what a desktop needs, so the decision is made here against measured free
   # VRAM and verified by loading.
   install -Dm755 "$srcdir/qwen-lab-serve"     "$pkgdir/usr/bin/qwen-lab-serve"
+  install -Dm755 "$srcdir/qwen-lab-fetch"     "$pkgdir/usr/bin/qwen-lab-fetch"
   install -Dm755 "$srcdir/qwen-lab-setup"     "$pkgdir/usr/bin/qwen-lab-setup"
   install -Dm644 "$srcdir/h2d.cu"             "$pkgdir/usr/lib/$pkgname/bench/h2d.cu"
 
@@ -129,8 +193,16 @@ package() {
   # Reference profiles. qwen-lab-setup copies these into QWEN_LAB_HOME on first
   # run rather than symlinking them, because a profile is meant to be edited
   # during tuning and an upgrade must not discard those edits.
-  install -dm755 "$pkgdir/usr/share/$pkgname/profiles"
-  bsdtar -xf "$srcdir/profiles.tar" -C "$pkgdir/usr/share/$pkgname/profiles"
+  local profile
+  for profile in "${_profiles[@]}"; do
+    install -Dm644 "$srcdir/$profile" "$pkgdir/usr/share/$pkgname/profiles/$profile"
+  done
+  # Setup reads only direct children. Check the installed layout against its input glob.
+  local installed=("$pkgdir/usr/share/$pkgname/profiles/"*.toml)
+  (( ${#installed[@]} == ${#_profiles[@]} )) || return 1
+  for profile in "${_profiles[@]}"; do
+    cmp "$srcdir/$profile" "$pkgdir/usr/share/$pkgname/profiles/$profile" || return 1
+  done
 
   # A diagnostic panel, not a better chat client. llama-server embeds the
   # upstream SvelteKit UI and this build has it, so the reason to serve this one
@@ -140,7 +212,7 @@ package() {
   # because a measurement in this lab was misread for want of it. It costs the
   # card nothing either way, which is the point: 204 MiB here is the difference
   # between 24.43 and 39.22 tok/s, and an Electron client measured 103 MiB.
-  install -Dm644 "$srcdir/webui/index.html" "$pkgdir/usr/share/$pkgname/webui/index.html"
+  install -Dm644 "$srcdir/index.html" "$pkgdir/usr/share/$pkgname/webui/index.html"
 
   # QWEN_LAB_HOME lets the server find its mutable state; the packaged tree is
   # read-only and holds none of it.

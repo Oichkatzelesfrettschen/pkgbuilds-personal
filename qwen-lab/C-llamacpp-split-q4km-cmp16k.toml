@@ -1,0 +1,27 @@
+description = """
+Test C at the context its paired resident arm holds with headroom, so the two
+can be compared on output quality rather than on what each can load. Everything
+outside the split itself is held equal: same context, same q8_0 KV, same six
+threads, same chat template, same prompts.
+
+ngl 38 rather than the 40 that fits at 4096, because q8_0 KV at 16384 costs
+544 MiB against 136 at 4096. This arm can pay for context with blocks, which is
+the capability the resident arm lacks; see
+evidence/09-context-capability.md.
+"""
+backend = "llamacpp"
+model = "~/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4ca720788d1e01f1bff70c033e0d0028fd02e502/Qwen3.8-27B-UD-Q4_K_M.gguf"
+port = 8803
+pin_budget_gib = 9.0
+vram_budget_gib = 10.0
+
+[args]
+alias = "qwen38-split"
+n-gpu-layers = 38
+threads = 6
+ctx-size = 16384
+cache-type-k = "q8_0"
+cache-type-v = "q8_0"
+parallel = 1
+flash-attn = "on"
+host = "127.0.0.1"

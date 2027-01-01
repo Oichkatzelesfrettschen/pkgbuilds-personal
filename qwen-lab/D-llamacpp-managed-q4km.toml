@@ -1,0 +1,31 @@
+description = """
+Test D. The negative control. GGML_CUDA_ENABLE_UNIFIED_MEMORY lets the CUDA
+allocator oversubscribe VRAM and leaves residency to fault-driven page
+migration. The memory system has no idea which layer runs next, which pages
+belong to one packed quantised tensor, or which must stay resident for KV
+cache, so it can only react to faults after they occur.
+
+Identical GGUF and context to C, so C against D isolates the memory mechanism
+inside one runtime, exactly as A against B does inside vLLM. Judge it on
+inter-token latency, not on GPU utilisation: migration thrashing keeps the GPU
+nominally busy while delivering very little.
+"""
+backend = "llamacpp"
+model = "~/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4ca720788d1e01f1bff70c033e0d0028fd02e502/Qwen3.8-27B-UD-Q4_K_M.gguf"
+port = 8804
+pin_budget_gib = 8.0
+vram_budget_gib = 10.4
+
+[env]
+GGML_CUDA_ENABLE_UNIFIED_MEMORY = "1"
+
+[args]
+alias = "qwen38-managed"
+# Every layer is requested on the GPU; oversubscription is the point of the test.
+n-gpu-layers = "all"
+# Six, matching C, so the pair differs only in the memory mechanism.
+threads = 6
+ctx-size = 4096
+parallel = 1
+flash-attn = "on"
+host = "127.0.0.1"

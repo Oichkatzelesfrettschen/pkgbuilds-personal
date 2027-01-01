@@ -1,0 +1,29 @@
+description = """
+The placement control. C and E differ in two ways at once -- Q4_K_M against
+Q2_K_XL, and 38 of the 65 layers on the card against all of them -- and
+10-quality-c-vs-e.md claimed that pair could not be separated because Q4_K_M
+does not fit resident in 12 GiB. That is true in one direction only. The
+checkpoint is isolated by moving the other arm instead: Q2_K_XL served at the
+same ngl 38, the same 16384 context, the same q8_0 KV and six threads that C
+used.
+
+If this arm still fails to terminate on reason-units and hard-code-median, the
+failure belongs to the checkpoint. If it completes them, the failure belonged to
+residency and the C-against-E reading is inverted.
+"""
+backend = "llamacpp"
+model = "~/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4ca720788d1e01f1bff70c033e0d0028fd02e502/Qwen3.8-27B-UD-Q2_K_XL.gguf"
+port = 8806
+pin_budget_gib = 6.0
+vram_budget_gib = 10.0
+
+[args]
+alias = "qwen38-q2split"
+n-gpu-layers = 38
+threads = 6
+ctx-size = 16384
+cache-type-k = "q8_0"
+cache-type-v = "q8_0"
+parallel = 1
+flash-attn = "on"
+host = "127.0.0.1"

@@ -1,0 +1,38 @@
+description = """
+Test B refitted. At A's exact 0.85 utilisation, B loads its weights and its KV
+cache and then dies allocating FlashInfer's 394 MiB prefill workspace on the
+first request, with 356 MiB free.
+
+The cause is B's own mechanism. UVA needs no staging buffer, so it frees more
+VRAM than prefetch -- 10.04 GiB offloaded against A's 8.77 -- and vLLM sizes the
+KV cache to fill whatever utilisation allows, taking 2.79 GiB where A took 1.31.
+The workspace is allocated after memory profiling completes, so nothing in that
+accounting reserves it. Freeing more memory is what left no room.
+
+Utilisation drops to 0.78 and nothing about the offload configuration changes,
+so the A-against-B mechanism comparison stands. The KV cache differs in size
+between the two arms, which bounds concurrency rather than batch-one decode
+rate.
+"""
+backend = "vllm"
+model = "dbirks/Qwen3.8-27B-W4A16-AutoRound"
+port = 8802
+pin_budget_gib = 13.0
+vram_budget_gib = 10.0
+streamed_gib_per_traversal = 10.0
+
+[env]
+VLLM_USE_V2_MODEL_RUNNER = "0"
+
+[args]
+served-model-name = "qwen38-uva"
+offload-backend = "uva"
+# A ceiling on what may be offloaded, not an exact allocation.
+cpu-offload-gb = 10
+language-model-only = true
+max-model-len = 4096
+max-num-seqs = 1
+kv-cache-dtype = "fp8"
+gpu-memory-utilization = 0.78
+enforce-eager = true
+reasoning-parser = "qwen3"

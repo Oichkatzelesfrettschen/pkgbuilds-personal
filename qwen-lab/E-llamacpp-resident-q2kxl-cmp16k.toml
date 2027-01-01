@@ -1,0 +1,42 @@
+description = """
+Test E at a context it holds with headroom, which is not the same as the
+context it can be made to load once.
+
+32768 with q8_0 KV loaded successfully at 19:40 and failed at 20:28 with the
+weights already resident, missing the compute buffer by a few megabytes. The
+difference was a Discord GPU process taking 103 MiB and the compositor growing
+by roughly 120. Free VRAM on a workstation is not a constant, so a setting
+chosen against a single reading is a setting that fails later for reasons
+unrelated to the model.
+
+This matters more for the resident arm than for any other, and asymmetrically.
+A split arm absorbs a compositor spike by moving one block to the host and
+losing a few percent of decode rate. A resident arm has no such currency: every
+block is already on the card, so the only thing it can give back is context.
+Desktop variance is therefore paid in context here, and the headroom has to be
+budgeted rather than discovered.
+
+16384 uses 9720 MiB and leaves about 616 MiB free against a desktop measured
+between 1419 and 1542 MiB. Measured ceilings for reference: 24576 fits at
+10032 MiB, 32768 fits only when the desktop is quiet, 65536 fails outright on
+the 2176 MiB KV allocation.
+"""
+backend = "llamacpp"
+model = "~/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4ca720788d1e01f1bff70c033e0d0028fd02e502/Qwen3.8-27B-UD-Q2_K_XL.gguf"
+port = 8805
+pin_budget_gib = 1.0
+vram_budget_gib = 10.0
+streamed_gib_per_traversal = 0.0
+
+[args]
+alias = "qwen38-resident"
+n-gpu-layers = "all"
+threads = 6
+ctx-size = 16384
+# Not optional at any context this arm can reach: f16 KV at 16384 is 1 GiB
+# against roughly 1.1 GiB of budget, and the margin disappears.
+cache-type-k = "q8_0"
+cache-type-v = "q8_0"
+parallel = 1
+flash-attn = "on"
+host = "127.0.0.1"

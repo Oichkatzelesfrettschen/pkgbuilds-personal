@@ -1,0 +1,34 @@
+description = """
+Test C. The conventional arrangement the request rules out, kept as the control
+that decides whether ruling it out was right. Layers that do not fit stay in
+host memory and are computed by the CPU, so their weights never cross PCIe;
+DDR4 bandwidth and Zen 3 arithmetic replace the bus transfer.
+
+This is the arm that can beat every streaming configuration at batch one. A
+streamed layer pays its full transfer cost once per token, while a
+CPU-resident layer pays DDR4 bandwidth and slower arithmetic. Which side wins
+is set by the number of spilled layers and the two bandwidths, and is not
+predictable from either figure alone.
+"""
+backend = "llamacpp"
+model = "~/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4ca720788d1e01f1bff70c033e0d0028fd02e502/Qwen3.8-27B-UD-Q4_K_M.gguf"
+port = 8803
+pin_budget_gib = 7.0
+vram_budget_gib = 10.0
+
+[args]
+alias = "qwen38-split"
+# 40 is the working maximum at 4096 context: 42 loads its weights and then
+# dies allocating the 195 MiB prompt-processing compute buffer. Each block
+# moved to the card removes about 0.24 GiB from the per-token DDR4 read, so
+# this is the variable to raise first when context is trimmed.
+n-gpu-layers = 40
+# Six, one per physical core. Twelve is 1.87x slower: package power falls from
+# 72.3 W to 65.5 W while process CPU doubles, which is SMT siblings sharing one
+# load/store path plus barrier cost across twice as many threads. The DDR4
+# probe shows the same peak at six. See evidence/08-test-c-cpu-split.md.
+threads = 6
+ctx-size = 4096
+parallel = 1
+flash-attn = "on"
+host = "127.0.0.1"

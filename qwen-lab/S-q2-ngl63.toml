@@ -1,0 +1,20 @@
+description = """
+One point on the placement sweep for Q2_K_XL at 16384. Only n-gpu-layers
+changes across the sweep.
+"""
+backend = "llamacpp"
+model = "~/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4ca720788d1e01f1bff70c033e0d0028fd02e502/Qwen3.8-27B-UD-Q2_K_XL.gguf"
+port = 8873
+pin_budget_gib = 6.0
+vram_budget_gib = 10.0
+
+[args]
+alias = "q2-ngl63"
+n-gpu-layers = 63
+threads = 6
+ctx-size = 16384
+cache-type-k = "q8_0"
+cache-type-v = "q8_0"
+parallel = 1
+flash-attn = "on"
+host = "127.0.0.1"

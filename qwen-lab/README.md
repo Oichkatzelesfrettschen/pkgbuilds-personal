@@ -216,3 +216,38 @@ logs.
 Unless otherwise noted, the MIT license applies to the files under
 `local/qwen-lab` only. It is not a statement about the rest of the PKGBUILDS
 repository, which is a collection of independently licensed packages.
+
+## Profile installation and updates
+
+The recipe lists each TOML file and the panel HTML as local sources. The
+profile set comes from the pinned archive in PKGBUILDS at e448600. The
+panel matches that archive's index byte for byte. The loader resolves a
+leading tilde in model and projector paths against the invoking home.
+The llama.cpp profiles bind 127.0.0.1, the address the benchmark and quality
+clients connect to. The vLLM profiles keep that server's default address. The name localhost can resolve to ::1 first.
+
+Setup looks for TOML files immediately under the shared profiles directory.
+A nested profiles directory leaves the setup glob empty. Each packaged
+filename therefore maps directly to one setup input. Setup keeps existing
+user profiles. Compare those separately after changing a packaged profile.
+Pacman tracks edits to the shell environment fragment through its backup
+list. Package checks validate the input structure without loading a model.
+
+## Which models may be downloaded
+
+The package holds no model, and setup downloads none. `run_launch` starts every
+server with the offline switches of the Hugging Face client, transformers and
+llama-server, so a run loads what is on this machine. `force` and a profile's
+own environment leave the switches in place. A model that is absent is refused
+before the launch.
+
+`qwen-lab-fetch ORG/NAME` is the one command that downloads. It reads
+`models.allow` in the lab directory, one Hugging Face repository per line.
+Setup writes the list empty, which allows none. `--include '*Q4_K_M.gguf'`
+limits a download to the files wanted, and `--dry-run` prints the command.
+
+The switches do not stop llama-server's `--docker-repo` or a cloud address such
+as `s3://`, so `run_launch` refuses a profile that holds either. This guards
+against a download by accident: a configuration file that a profile names is
+not read, and `qwen-lab-serve` starts llama-server on a local file outside
+`run_launch`.

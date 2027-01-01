@@ -26,6 +26,12 @@ for p in "$SHARE"/profiles/*.toml; do
   fi
 done
 
+# An empty list allows no download; the owner adds the repositories this machine may fetch.
+if [ ! -e "$LAB/models.allow" ]; then
+  printf '%s\n' '# Hugging Face repositories this machine may download, one org/name per line.' \
+    > "$LAB/models.allow"
+fi
+
 # Scripts are symlinked so an upgrade reaches them.
 ln -sfn "$LIB/scripts/qwen-lab-telemetry" "$LAB/scripts/qwen-lab-telemetry"
 ln -sfn "$LIB/scripts/qwen-lab-bench"     "$LAB/scripts/qwen-lab-bench"

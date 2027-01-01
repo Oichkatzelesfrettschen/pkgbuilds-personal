@@ -41,6 +41,8 @@ from dataclasses import dataclass, field
 from difflib import get_close_matches
 from pathlib import Path
 
+import model_gate
+
 try:
     # mcp 2.x renamed the high-level server; the decorator and run() shapes match.
     from mcp.server import MCPServer as _Server
@@ -201,7 +203,11 @@ class Profile:
 
 
 def _load_profile(name):
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", name):
+        raise ValueError("expected a profile basename")
     path = PROFILES / (name if name.endswith(".toml") else f"{name}.toml")
+    if path.resolve().parent != PROFILES.resolve():
+        raise ValueError("profile resolves outside the profile directory")
     if not path.exists():
         available = sorted(p.stem for p in PROFILES.glob("*.toml"))
         raise FileNotFoundError(f"no profile {name!r}; available: {available}")
@@ -209,10 +215,23 @@ def _load_profile(name):
     missing = [k for k in ("backend", "model", "port") if k not in raw]
     if missing:
         raise ValueError(f"profile {name} is missing required keys: {missing}")
+    if not isinstance(raw["model"], str):
+        raise ValueError(f"profile {name} names no model path")
+    if raw["model"].startswith("~/"):
+        raw["model"] = os.path.expanduser(raw["model"])
+    args = raw.get("args", {})
+    if not isinstance(args, dict):
+        raise ValueError(f"profile {name}: args is no table")
+    if isinstance(args.get("mmproj"), str) and args["mmproj"].startswith("~/"):
+        args["mmproj"] = os.path.expanduser(args["mmproj"])
+    # run_launch writes each name into a shell script as it stands.
+    env = raw.get("env", {})
+    if not isinstance(env, dict) or not all(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k) for k in env):
+        raise ValueError(f"profile {name}: env holds a name no shell variable can have")
     return Profile(
         name=path.stem, path=path, raw=raw,
         backend=raw["backend"], model=raw["model"], port=int(raw["port"]),
-        args=raw.get("args", {}), env={k: str(v) for k, v in raw.get("env", {}).items()},
+        args=raw.get("args", {}), env={k: str(v) for k, v in env.items()},
         pin_budget_gib=float(raw.get("pin_budget_gib", 0.0)),
         vram_budget_gib=float(raw.get("vram_budget_gib", 0.0)),
         streamed_gib_per_traversal=float(raw.get("streamed_gib_per_traversal", 0.0)),
@@ -559,6 +578,15 @@ def run_launch(profile: str, overrides: dict | None = None,
     if overrides:
         p.args = {**p.args, **overrides}
 
+    if not model_gate.is_local(p.model, p.env, LAB):
+        return json.dumps({"launched": False, "reason": f"{p.model} is not on this machine, and a run downloads "
+                           "nothing; qwen-lab-fetch gets a model that models.allow names"}, indent=2)
+
+    uncovered = model_gate.past_offline(_argv(p), p.env)
+    if uncovered:
+        return json.dumps({"launched": False, "reason": f"would download past the offline switches: {uncovered}"},
+                          indent=2)
+
     gate = json.loads(lab_preflight(profile))
     if gate["blockers"] and not force:
         return json.dumps({"launched": False, "reason": "preflight blocked",
@@ -569,7 +597,8 @@ def run_launch(profile: str, overrides: dict | None = None,
     rdir.mkdir(parents=True, exist_ok=True)
     argv = _argv(p)
 
-    env_lines = "\n".join(f"export {k}={shlex.quote(v)}" for k, v in p.env.items())
+    # A later export wins, so a profile's own env leaves the run offline.
+    env_lines = "\n".join(f"export {k}={shlex.quote(v)}" for k, v in {**p.env, **model_gate.OFFLINE}.items())
     launch = f"""#!/usr/bin/env bash
 # Generated for run {run_id}. This file is the provenance of what actually ran.
 set -uo pipefail

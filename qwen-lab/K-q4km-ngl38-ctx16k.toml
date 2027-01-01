@@ -1,0 +1,20 @@
+description = """
+One placement point for the occupancy decomposition. ngl and nothing else
+separates this from its pair.
+"""
+backend = "llamacpp"
+model = "~/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4ca720788d1e01f1bff70c033e0d0028fd02e502/Qwen3.8-27B-UD-Q4_K_M.gguf"
+port = 8808
+pin_budget_gib = 11.0
+vram_budget_gib = 10.4
+
+[args]
+alias = "q4km-ngl38"
+n-gpu-layers = 38
+threads = 6
+ctx-size = 16384
+cache-type-k = "q8_0"
+cache-type-v = "q8_0"
+parallel = 1
+flash-attn = "on"
+host = "127.0.0.1"
