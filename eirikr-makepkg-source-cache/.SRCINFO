@@ -9,7 +9,7 @@ pkgbase = eirikr-makepkg-source-cache
 	backup = etc/makepkg.conf.d/source-cache.conf
 	source = source-cache.conf
 	source = makepkg-source-cache.tmpfiles
-	sha256sums = 722e33e5aecfb81831832e2c8e9bd627d5cb8ce69791281483c3777ac5e7ffbc
+	sha256sums = 84123e9d0ea952e6a7231897020dd3bc9413076836352bfd4b0476fa9eaf13b9
 	sha256sums = 4558a381921a7886c32ee79882f3c94cd6b36efeeb7542d9465a4108957d0274
 
 pkgname = eirikr-makepkg-source-cache

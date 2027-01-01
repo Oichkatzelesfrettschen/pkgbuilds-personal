@@ -8,7 +8,7 @@ at `/srv/fasttmp` through `srv-fasttmp.mount`, started at boot by a link in
 
 The package name dates from 1.x, when both directories were bound from that
 partition. It is kept so that `pacman -Syu` upgrades in place and the packages
-that depend on `srv-fasttmp.mount` keep their dependency.
+that depend on `srv-fasttmp.mount` (custom-disk-swap) keep their dependency.
 
 ## Layout
 
@@ -40,6 +40,10 @@ bind's flags.
   aging of both directories.
 
 ## Decision record
+
+Owner, 2026-12-31: `/tmp` and `/var/tmp` stay on the fast partition, so the
+workstation keeps 1.1.0 installed. 2.0.0 stays here as the alternative that the
+decision below describes.
 
 Owner, 2026-12-22: "our root nvme shall have tmp. our fast nvme shall have
 swap", with bulk data that is not temporary on the SATA disk. The assignment
