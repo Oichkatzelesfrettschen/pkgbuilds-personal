@@ -1,15 +1,14 @@
 # custom-fast-temporary-directories
 
 From 2.0.0 this package backs `/tmp` and `/var/tmp` with two directories of
-the root filesystem and keeps the fast partition for swap and cache homes. The
+the root filesystem and keeps the fast partition for swap. The
 ext4 filesystem with UUID `f80f3ba8-49f9-46ae-9101-c8638f017a64` still mounts
 at `/srv/fasttmp` through `srv-fasttmp.mount`, started at boot by a link in
-`local-fs.target.wants`; the swap file of custom-cachyos-system-tuning and the
-cache homes of eirikr-fast-cache-homes live there.
+`local-fs.target.wants`; the swap file of custom-disk-swap lives there.
 
 The package name dates from 1.x, when both directories were bound from that
-partition. It is kept so that `pacman -Syu` upgrades in place and the packages
-that depend on `srv-fasttmp.mount` keep their dependency.
+partition. It is kept so that `pacman -Syu` upgrades in place and
+custom-disk-swap, which needs `srv-fasttmp.mount`, keeps its dependency.
 
 ## Layout
 
@@ -17,7 +16,7 @@ that depend on `srv-fasttmp.mount` keep their dependency.
 |------|-------------|----------|
 | `/tmp` | `/var/lib/custom-fast-temporary-directories/tmp` | emptied at boot, entries aged after two days |
 | `/var/tmp` | `/var/lib/custom-fast-temporary-directories/var-tmp` | survives reboot, entries aged after two days |
-| `/srv/fasttmp` | fast partition | swap file and cache homes; no temporary directory |
+| `/srv/fasttmp` | fast partition | swap file; no temporary directory |
 
 The split preserves the two interfaces defined by `file-hierarchy(7)`. Both
 directories are `root:root`, mode `1777`, and the package ships the two source
@@ -41,6 +40,10 @@ bind's flags.
   aging of both directories.
 
 ## Decision record
+
+Owner, 2026-12-31: `/tmp` and `/var/tmp` stay on the fast partition, so the
+workstation keeps 1.1.0 installed. 2.0.0 stays here as the alternative that the
+decision below describes.
 
 Owner, 2026-12-22: "our root nvme shall have tmp. our fast nvme shall have
 swap", with bulk data that is not temporary on the SATA disk. The assignment

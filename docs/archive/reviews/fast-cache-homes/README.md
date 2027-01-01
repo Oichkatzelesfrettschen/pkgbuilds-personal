@@ -71,3 +71,35 @@ Codex reviewed `a8e790d` and opened two threads, both answered and resolved:
   target keeps its mode.
 - P2: the CI build installed only makedepends and checkdepends, while `check()` imports runtime libraries declared in
   `depends` (tomlkit and pydantic for source-analysis-mcp). Fixed in `2af92a7`.
+
+## Retirement, 2026-12-31
+
+The owner keeps the tool caches and `SRCDEST` on the main disk, so the recipe `eirikr-fast-cache-homes` is removed and
+`eirikr-makepkg-source-cache` 1.2.0 names one fixed folder. The last version of the recipe is `b102f19` and its
+successors in the history of this repository.
+
+A host that still has the package keeps its links after `pacman -R`. Before `/srv/fasttmp/cache` is removed there, for
+each NAME of paru, ccache and pip: if `~/.cache/NAME` is a link, remove the link and move
+`/srv/fasttmp/cache/USER/NAME` to its place; if a tool made a real folder there, compare the two and keep what is
+wanted of the fast copy first. The same holds for `~/.cargo/registry` and `cargo-registry`. Then move the entries of
+`makepkg-sources` to `/var/cache/makepkg/sources` with `mv -n`, which leaves an entry of the same name in place;
+compare what stays behind before the old folder goes. An install of 1.0.0, or of an early 1.1.0 build without
+`backup=()`, leaves the new configuration as `.pacnew`, to be merged by hand.
+
+| Finding | Reader | Disposition |
+|---|---|---|
+| Text in the storage memo still named the cache homes as current | agy Helium, Neon | Fixed: withdrawal notes in both decision sections and above the table |
+| A comment placed `/tmp` on the fast partition, against 2.0.0 | agy Helium | Fixed: the clause is gone |
+| `/var/tmp` does not bind from `/tmp` and survives a reboot | agy Neon | Fixed in `source-cache.conf`; a falsifier stands beside the value |
+| The decision record of custom-fast-temporary-directories lacks the ruling of 2026-12-31 | agy Neon | Fixed |
+| Early builds without `backup=()` upgrade to a `.pacnew` | agy Neon | Boundary: the one host reads the file as an unmodified backup file; the step is named above |
+| Removing the recipe drops its rollback text and leaves links behind | agy Neon | Fixed: the steps above |
+| Mode 1777 of the shared folder lets another local user take a name first | agy Neon | Boundary: unchanged by this diff; the workstation has one login user |
+| The steps skip a cache whose link a tool replaced by a folder, and a plain `mv` overwrites a newer download | opencode DeepSeek, vibe Mistral | Fixed: both cases are named in the steps |
+| The memo recommends `/srv/data` for compiler caches below the ruling | opencode DeepSeek | Fixed: the recommendation is marked as superseded |
+| A dated row of the disk table was rewritten | opencode DeepSeek | Fixed: the row of 2026-12-22 reads as before |
+| Packages depend on the package, not on the mount unit | opencode DeepSeek | Fixed in the README |
+| `mv -n` leaves a twin behind that the removal then deletes | agy Helium, second pass | Fixed: the step says to compare first |
+| The change is T3 and had no T3 readers; `srcinfo-check.sh` had not run; no record | Advisor | Done: Neon high, DeepSeek and Mistral read it, the CI commands ran locally, this table |
+| - | Andorra on `990f260` | no report: a second run held its sign-in lock; opencode Hy4 flash filled the seat on `5825cb1`, no new finding, proceed |
+| - | hosted Codex on `8d10c03` | no finding |
