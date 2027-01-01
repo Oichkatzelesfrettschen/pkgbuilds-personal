@@ -34,19 +34,20 @@ def require_allowed(repository, lab):
         raise PermissionError(f"{repository} is not in {Path(lab) / 'models.allow'}; add it there to allow its download")
 
 
-def is_local(model):
-    """Whether a path exists or the hub cache holds a snapshot of the repository."""
+def is_local(model, env):
+    """Whether a path exists, or the hub cache that a run with ENV reads holds a snapshot of the repository."""
     if Path(os.path.expanduser(model)).exists():
         return True
     if not REPOSITORY.fullmatch(model):
         return False
-    home = os.environ.get("HF_HOME") or os.path.expanduser("~/.cache/huggingface")
-    hub = os.environ.get("HF_HUB_CACHE") or os.path.join(home, "hub")
-    return any(Path(hub, "models--" + model.replace("/", "--"), "snapshots").glob("*"))
+    seen = {**os.environ, **env}
+    home = seen.get("HF_HOME") or os.path.join(seen.get("XDG_CACHE_HOME") or "~/.cache", "huggingface")
+    hub = seen.get("HF_HUB_CACHE") or seen.get("HUGGINGFACE_HUB_CACHE") or os.path.join(home, "hub")
+    return any(Path(os.path.expanduser(os.path.expandvars(hub)), "models--" + model.replace("/", "--"), "snapshots").glob("*"))
 
 
 def past_offline(argv, env):
     """What in a launch the switches do not stop: llama-server's Docker Hub option and cloud storage addresses."""
     words = [str(word) for word in argv] + [f"{key}={value}" for key, value in env.items()]
     return [word for word in words if word.split("=", 1)[0] in ("-dr", "--docker-repo", "LLAMA_ARG_DOCKER_REPO")
-            or re.search(r"\b(s3|gs|az)://", word)]
+            or re.search(r"(?i)\b(s3|gs|az)://", word)]

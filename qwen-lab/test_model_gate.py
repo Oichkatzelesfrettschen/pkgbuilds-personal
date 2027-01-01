@@ -18,7 +18,7 @@ class Gate(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.lab = Path(folder.name)
-        patch = mock.patch.dict(os.environ, {"HF_HOME": str(self.lab / "hf"), "HF_HUB_CACHE": ""})
+        patch = mock.patch.dict(os.environ, {"HF_HOME": str(self.lab / "hf"), "HF_HUB_CACHE": "", "HUGGINGFACE_HUB_CACHE": ""})
         patch.start()
         self.addCleanup(patch.stop)
 
@@ -51,16 +51,19 @@ class Gate(unittest.TestCase):
             model_gate.require_allowed(REPO, self.lab)
 
     def test_local_means_a_path_or_a_cached_snapshot(self):
-        self.assertFalse(model_gate.is_local(REPO))
-        self.assertFalse(model_gate.is_local("/absent/m.gguf"))
-        self.assertTrue(model_gate.is_local(str(self.lab)))
+        self.assertFalse(model_gate.is_local(REPO, {}))
+        self.assertFalse(model_gate.is_local("/absent/m.gguf", {}))
+        self.assertTrue(model_gate.is_local(str(self.lab), {}))
         (self.lab / "hf/hub/models--org--Model-1.0/snapshots/abc").mkdir(parents=True)
-        self.assertTrue(model_gate.is_local(REPO))
+        self.assertTrue(model_gate.is_local(REPO, {}))
+        # A run reads the cache its profile names.
+        self.assertFalse(model_gate.is_local(REPO, {"HF_HOME": str(self.lab / "other")}))
+        self.assertTrue(model_gate.is_local(REPO, {"HF_HUB_CACHE": str(self.lab / "hf/hub")}))
 
     def test_what_the_switches_do_not_cover_is_named(self):
         self.assertEqual(model_gate.past_offline(["llama-server", "--model", "/m.gguf", "--draft", "2"], {"A": "1"}), [])
         for argv, env in ((["-dr", "x"], {}), (["--docker-repo=x"], {}), ([], {"LLAMA_ARG_DOCKER_REPO": "x"}),
-                          (["--tokenizer", "s3://bucket/x"], {}), (['{"model": "gs://bucket/x"}'], {})):
+                          (["--tokenizer", "s3://bucket/x"], {}), (['{"model": "GS://bucket/x"}'], {})):
             with self.subTest(argv=argv, env=env):
                 self.assertEqual(len(model_gate.past_offline(argv, env)), 1)
 

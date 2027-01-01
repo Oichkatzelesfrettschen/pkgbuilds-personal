@@ -224,10 +224,14 @@ def _load_profile(name):
         raise ValueError(f"profile {name}: args is no table")
     if isinstance(args.get("mmproj"), str) and args["mmproj"].startswith("~/"):
         args["mmproj"] = os.path.expanduser(args["mmproj"])
+    # run_launch writes each name into a shell script as it stands.
+    env = raw.get("env", {})
+    if not isinstance(env, dict) or not all(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k) for k in env):
+        raise ValueError(f"profile {name}: env holds a name no shell variable can have")
     return Profile(
         name=path.stem, path=path, raw=raw,
         backend=raw["backend"], model=raw["model"], port=int(raw["port"]),
-        args=raw.get("args", {}), env={k: str(v) for k, v in raw.get("env", {}).items()},
+        args=raw.get("args", {}), env={k: str(v) for k, v in env.items()},
         pin_budget_gib=float(raw.get("pin_budget_gib", 0.0)),
         vram_budget_gib=float(raw.get("vram_budget_gib", 0.0)),
         streamed_gib_per_traversal=float(raw.get("streamed_gib_per_traversal", 0.0)),
@@ -574,7 +578,7 @@ def run_launch(profile: str, overrides: dict | None = None,
     if overrides:
         p.args = {**p.args, **overrides}
 
-    if not model_gate.is_local(p.model):
+    if not model_gate.is_local(p.model, p.env):
         return json.dumps({"launched": False, "reason": f"{p.model} is not on this machine, and a run downloads "
                            "nothing; qwen-lab-fetch gets a model that models.allow names"}, indent=2)
 

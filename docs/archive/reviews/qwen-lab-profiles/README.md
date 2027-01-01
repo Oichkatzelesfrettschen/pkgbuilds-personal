@@ -12,6 +12,8 @@ Pull request 13. The change is at the highest review tier by its size (over 300 
 | Second | Andorra Code, `qwen4-35b` | `2c5880f` | proceed, four findings |
 | Second | vibe, Mistral 5 Flash | `2c5880f` | no report: stopped at its time limit |
 | In its place | opencode, `nemotron-3.5-lightning-free` | `177fd63` | fix first, one finding, refuted |
+| Download gate, first design | agy, `gemini-4-neon-high` | `726aba6` | fix first, five findings |
+| Download gate, second design | opencode, `deepseek-v4.1-flash` | `a2f3f2b` | fix first, three findings |
 
 ## Findings and dispositions
 
@@ -27,9 +29,15 @@ Pull request 13. The change is at the highest review tier by its size (over 300 
 | A4 | The panel differs from the installed one, so the README's identity claim could not be checked | Refuted: the README names the archive of PKGBUILDS at `e448600`, and the sha256 of its `index.html` equals the one here. The installed 1.5.0-1 is older; the newer panel waits while a model loads |
 | A5 | Three descriptions differ, in the profiles C-128k, D and S-63 | Refuted: a comparison of the parsed files with the installed 1.5.0-1 finds two, F and P |
 | L1 | Setup finds no profile, since they lie in `profiles/profiles/` | Refuted: that is the installed 1.5.0-1, the fault this change repairs. The archive built from `177fd63` lists 17 profiles directly under `profiles/` |
+| G1 to G3 | A listed model ran with the network on, so its options, the profile's environment and preset files could fetch others | Fixed in `a2f3f2b`: every run is offline, and `qwen-lab-fetch` alone downloads |
+| G4, G5 | Local options were refused by their name, and the README misstated the presets | Fixed in `a2f3f2b`: that list of options is gone |
+| G6 | An environment name of a profile entered `launch.sh` unquoted, so it could run a command | Fixed: the loader refuses a name no shell variable can have. Version 1.5.0 has the fault too |
+| G7 | `S3://` in capitals passed | Fixed |
+| G8 | A cache named by the profile or by `XDG_CACHE_HOME` was not seen | Fixed |
 
 ## Validation
 
 `makepkg --nodeps --cleanbuild` on a separate Arch-based host builds the package with 17 profiles directly under `profiles/`. The
-loader accepts the 17 profiles and refuses nine bad names and two malformed profiles. Hosted CI: not run, the account starts
+loader accepts the 17 profiles and refuses nine bad names and two malformed profiles, and two more with a malformed environment. `check()` runs the tests of the download gate. Under `strace`,
+llama-server with its offline switch opened no connection for `-hf`, `-mu` and `-hfd`, and did for `-dr`. Hosted CI: not run, the account starts
 no job.
