@@ -7,8 +7,8 @@ at `/srv/fasttmp` through `srv-fasttmp.mount`, started at boot by a link in
 `local-fs.target.wants`; the swap file of custom-disk-swap lives there.
 
 The package name dates from 1.x, when both directories were bound from that
-partition. It is kept so that `pacman -Syu` upgrades in place and the packages
-that depend on `srv-fasttmp.mount` (custom-disk-swap) keep their dependency.
+partition. It is kept so that `pacman -Syu` upgrades in place and
+custom-disk-swap, which needs `srv-fasttmp.mount`, keeps its dependency.
 
 ## Layout
 
@@ -54,7 +54,7 @@ Measured the same day with `smartctl -a` (evidence class: measurement):
 | Disk | Role from 2.0.0 | Percentage used | Written |
 |------|-----------------|-----------------|---------|
 | Crucial P3 4 TB, QLC, DRAM-less (root) | system, `/tmp`, `/var/tmp` | 33% | 482 TB |
-| Samsung 980 PRO 2 TB, TLC | swap | 7% | 95.2 TB |
+| Samsung 980 PRO 2 TB, TLC | swap, cache homes | 7% | 95.2 TB |
 | Crucial MX500 1 TB, TLC, SATA | bulk data | 0% (Percent_Lifetime_Remain raw 0) | 1.49 TB |
 
 Cost of the move: the writes of `/tmp` land on the most worn of the three

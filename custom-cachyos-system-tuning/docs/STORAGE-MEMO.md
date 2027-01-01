@@ -252,7 +252,8 @@ The table is the record of the 2026-11-29 layout. Since 2026-12-31 the compiler 
 | /tmp, /var/tmp (980 p5) | 980 TLC, PCIe 4 | 25.1 GB (67 GB after S2) | 7% worn | build trees and other volatile, write-heavy work |
 | /srv/data | MX500 TLC, SATA | 109.2 GB | wear not captured | compiler caches (ccache, sccache), package build output, Docker/BuildKit state, model files: large, mostly read after warm-up |
 
-Recommendation: move compiler caches and package build directories from the
+Recommendation of 2026-11-29, superseded for the compiler caches by the
+ruling above: move compiler caches and package build directories from the
 root to /srv/data, and point large build trees at /tmp on the 980 (after S2)
 or /srv/data when they exceed it. Justification: the root wrote about 567 GB a
 day in the SYSTEM.md M6 sample, and QLC endurance and sustained-write speed are

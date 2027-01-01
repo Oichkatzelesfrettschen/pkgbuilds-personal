@@ -80,8 +80,10 @@ successors in the history of this repository.
 
 A host that still has the package keeps its links after `pacman -R`. Before `/srv/fasttmp/cache` is removed there, for
 each NAME of paru, ccache and pip: if `~/.cache/NAME` is a link, remove the link and move
-`/srv/fasttmp/cache/USER/NAME` to its place; the same for `~/.cargo/registry` and `cargo-registry`; then move the
-entries of `makepkg-sources` to `/var/cache/makepkg/sources`. An install of 1.0.0, or of an early 1.1.0 build without
+`/srv/fasttmp/cache/USER/NAME` to its place; if a tool made a real folder there, compare the two and keep what is
+wanted of the fast copy first. The same holds for `~/.cargo/registry` and `cargo-registry`. Then move the entries of
+`makepkg-sources` to `/var/cache/makepkg/sources` with `mv -n`, which leaves an entry of the same name in place; a
+build checks the sums of what it finds. An install of 1.0.0, or of an early 1.1.0 build without
 `backup=()`, leaves the new configuration as `.pacnew`, to be merged by hand.
 
 | Finding | Reader | Disposition |
@@ -93,4 +95,9 @@ entries of `makepkg-sources` to `/var/cache/makepkg/sources`. An install of 1.0.
 | Early builds without `backup=()` upgrade to a `.pacnew` | agy Neon | Boundary: the one host reads the file as an unmodified backup file; the step is named above |
 | Removing the recipe drops its rollback text and leaves links behind | agy Neon | Fixed: the steps above |
 | Mode 1777 of the shared folder lets another local user take a name first | agy Neon | Boundary: unchanged by this diff; the workstation has one login user |
+| The steps skip a cache whose link a tool replaced by a folder, and a plain `mv` overwrites a newer download | opencode DeepSeek, vibe Mistral | Fixed: both cases are named in the steps |
+| The memo recommends `/srv/data` for compiler caches below the ruling | opencode DeepSeek | Fixed: the recommendation is marked as superseded |
+| A dated row of the disk table was rewritten | opencode DeepSeek | Fixed: the row of 2026-12-22 reads as before |
+| Packages depend on the package, not on the mount unit | opencode DeepSeek | Fixed in the README |
+| - | Andorra on `990f260` | the run ended without a report |
 | - | hosted Codex on `8d10c03` | no finding |
