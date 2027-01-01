@@ -213,6 +213,8 @@ def _load_profile(name):
     missing = [k for k in ("backend", "model", "port") if k not in raw]
     if missing:
         raise ValueError(f"profile {name} is missing required keys: {missing}")
+    if not isinstance(raw["model"], str):
+        raise ValueError(f"profile {name} names no model path")
     if raw["model"].startswith("~/"):
         raw["model"] = os.path.expanduser(raw["model"])
     args = raw.get("args", {})

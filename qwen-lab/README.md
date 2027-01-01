@@ -223,8 +223,8 @@ The recipe lists each TOML file and the panel HTML as local sources. The
 profile set comes from the pinned archive in PKGBUILDS at e448600. The
 panel matches that archive's index byte for byte. The loader resolves a
 leading tilde in model and projector paths against the invoking home.
-The server profiles bind 127.0.0.1, the address the benchmark and quality
-clients connect to. The name localhost can resolve to ::1 first.
+The llama.cpp profiles bind 127.0.0.1, the address the benchmark and quality
+clients connect to. The vLLM profiles keep that server's default address. The name localhost can resolve to ::1 first.
 
 Setup looks for TOML files immediately under the shared profiles directory.
 A nested profiles directory leaves the setup glob empty. Each packaged
