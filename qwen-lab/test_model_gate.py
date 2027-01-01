@@ -51,14 +51,16 @@ class Gate(unittest.TestCase):
             model_gate.require_allowed(REPO, self.lab)
 
     def test_local_means_a_path_or_a_cached_snapshot(self):
-        self.assertFalse(model_gate.is_local(REPO, {}))
-        self.assertFalse(model_gate.is_local("/absent/m.gguf", {}))
-        self.assertTrue(model_gate.is_local(str(self.lab), {}))
+        self.assertFalse(model_gate.is_local(REPO, {}, self.lab))
+        self.assertFalse(model_gate.is_local("/absent/m.gguf", {}, self.lab))
+        self.assertTrue(model_gate.is_local(str(self.lab), {}, self.lab))
+        (self.lab / "m.gguf").touch()
+        self.assertTrue(model_gate.is_local("m.gguf", {}, self.lab))
         (self.lab / "hf/hub/models--org--Model-1.0/snapshots/abc").mkdir(parents=True)
-        self.assertTrue(model_gate.is_local(REPO, {}))
+        self.assertTrue(model_gate.is_local(REPO, {}, self.lab))
         # A run reads the cache its profile names.
-        self.assertFalse(model_gate.is_local(REPO, {"HF_HOME": str(self.lab / "other")}))
-        self.assertTrue(model_gate.is_local(REPO, {"HF_HUB_CACHE": str(self.lab / "hf/hub")}))
+        self.assertFalse(model_gate.is_local(REPO, {"HF_HOME": str(self.lab / "other")}, self.lab))
+        self.assertTrue(model_gate.is_local(REPO, {"HF_HUB_CACHE": str(self.lab / "hf/hub")}, self.lab))
 
     def test_what_the_switches_do_not_cover_is_named(self):
         self.assertEqual(model_gate.past_offline(["llama-server", "--model", "/m.gguf", "--draft", "2"], {"A": "1"}), [])

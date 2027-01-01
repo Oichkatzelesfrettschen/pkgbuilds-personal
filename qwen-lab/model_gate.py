@@ -34,9 +34,9 @@ def require_allowed(repository, lab):
         raise PermissionError(f"{repository} is not in {Path(lab) / 'models.allow'}; add it there to allow its download")
 
 
-def is_local(model, env):
-    """Whether a path exists, or the hub cache that a run with ENV reads holds a snapshot of the repository."""
-    if Path(os.path.expanduser(model)).exists():
+def is_local(model, env, lab):
+    """Whether a path exists, read from the lab directory where a run starts, or the hub cache that a run with ENV reads holds a snapshot of the repository."""
+    if Path(lab, os.path.expanduser(model)).exists():
         return True
     if not REPOSITORY.fullmatch(model):
         return False

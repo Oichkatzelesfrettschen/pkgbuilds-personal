@@ -14,6 +14,7 @@ Pull request 13. The change is at the highest review tier by its size (over 300 
 | In its place | opencode, `nemotron-3.5-lightning-free` | `177fd63` | fix first, one finding, refuted |
 | Download gate, first design | agy, `gemini-4-neon-high` | `726aba6` | fix first, five findings |
 | Download gate, second design | opencode, `deepseek-v4.1-flash` | `a2f3f2b` | fix first, three findings |
+| Hosted | Codex | `5a34304` | two findings |
 
 ## Findings and dispositions
 
@@ -34,6 +35,8 @@ Pull request 13. The change is at the highest review tier by its size (over 300 
 | G6 | An environment name of a profile entered `launch.sh` unquoted, so it could run a command | Fixed: the loader refuses a name no shell variable can have. Version 1.5.0 has the fault too |
 | G7 | `S3://` in capitals passed | Fixed |
 | G8 | A cache named by the profile or by `XDG_CACHE_HOME` was not seen | Fixed |
+| C1 | A relative model path was looked up from the server's directory, while a run starts in the lab directory | Fixed |
+| C2 | The profiles hold the loopback address, and the publication rule names addresses without an exception | Boundary: 127.0.0.1 names no host, and `main` already publishes it |
 
 ## Validation
 

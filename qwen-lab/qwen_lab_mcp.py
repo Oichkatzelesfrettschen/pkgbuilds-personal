@@ -578,7 +578,7 @@ def run_launch(profile: str, overrides: dict | None = None,
     if overrides:
         p.args = {**p.args, **overrides}
 
-    if not model_gate.is_local(p.model, p.env):
+    if not model_gate.is_local(p.model, p.env, LAB):
         return json.dumps({"launched": False, "reason": f"{p.model} is not on this machine, and a run downloads "
                            "nothing; qwen-lab-fetch gets a model that models.allow names"}, indent=2)
 
