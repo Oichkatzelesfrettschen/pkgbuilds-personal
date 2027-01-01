@@ -101,5 +101,5 @@ compare what stays behind before the old folder goes. An install of 1.0.0, or of
 | Packages depend on the package, not on the mount unit | opencode DeepSeek | Fixed in the README |
 | `mv -n` leaves a twin behind that the removal then deletes | agy Helium, second pass | Fixed: the step says to compare first |
 | The change is T3 and had no T3 readers; `srcinfo-check.sh` had not run; no record | Advisor | Done: Neon high, DeepSeek and Mistral read it, the CI commands ran locally, this table |
-| - | Andorra on `990f260` | the run ended without a report |
+| - | Andorra on `990f260` | no report: a second run held its sign-in lock; opencode Hy4 flash filled the seat on `5825cb1`, no new finding, proceed |
 | - | hosted Codex on `8d10c03` | no finding |
