@@ -205,7 +205,7 @@ window, not before.
   These are the paru clone dir, makepkg SRCDEST (owned by eirikr-makepkg-source-cache),
   ccache at max_size 12G, the cargo registry and pip.
   Withdrawn by the owner on 2026-12-31: these caches and SRCDEST stay on the main disk. The move
-  had not run; it would take up to about 18 GB from swap and /tmp, and a compile through ccache
+  had not run; it would take up to about 18 GB from the fast partition, and a compile through ccache
   fails when its linked cache directory is absent (measured that day).
 - **The uv cache stays on the root filesystem** (owner, 2026-12-04 UTC). uv hardlinks its
   cache files into each virtual environment, and a cache on another filesystem turns every
@@ -239,6 +239,8 @@ window, not before.
   worn disk; the falsifier in the package README names the reading that returns the question to
   the owner.
 - The 16 GiB spill swap file on the MX500 (owner, 2026-11-29) is unchanged.
+- Changed by the owner on 2026-12-31: `/tmp` and `/var/tmp` stay on the fast partition beside swap
+  (custom-fast-temporary-directories 1.1.0 stays installed), and no cache home moves there.
 
 ## Cache and build-tree homes
 
