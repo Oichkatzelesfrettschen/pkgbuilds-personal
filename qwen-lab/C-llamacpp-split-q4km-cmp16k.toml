@@ -24,4 +24,4 @@ cache-type-k = "q8_0"
 cache-type-v = "q8_0"
 parallel = 1
 flash-attn = "on"
-host = "localhost"
+host = "127.0.0.1"

@@ -51,4 +51,4 @@ mmproj = "~/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4
 # The tower is loaded but not offloaded. Vision stays available and every block
 # stays on the card.
 no-mmproj-offload = true
-host = "localhost"
+host = "127.0.0.1"

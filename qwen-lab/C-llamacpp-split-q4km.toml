@@ -31,4 +31,4 @@ threads = 6
 ctx-size = 4096
 parallel = 1
 flash-attn = "on"
-host = "localhost"
+host = "127.0.0.1"
