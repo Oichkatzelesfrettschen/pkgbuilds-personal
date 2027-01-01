@@ -574,11 +574,14 @@ def run_launch(profile: str, overrides: dict | None = None,
     if overrides:
         p.args = {**p.args, **overrides}
 
-    try:
-        # A later export wins, so a profile's own env cannot lift the gate. force does not reach it either.
-        network = model_gate.gate(p.backend, p.model, p.args, LAB)
-    except (PermissionError, ValueError) as refusal:
-        return json.dumps({"launched": False, "reason": str(refusal)}, indent=2)
+    if not model_gate.is_local(p.model):
+        return json.dumps({"launched": False, "reason": f"{p.model} is not on this machine, and a run downloads "
+                           "nothing; qwen-lab-fetch gets a model that models.allow names"}, indent=2)
+
+    uncovered = model_gate.past_offline(_argv(p), p.env)
+    if uncovered:
+        return json.dumps({"launched": False, "reason": f"would download past the offline switches: {uncovered}"},
+                          indent=2)
 
     gate = json.loads(lab_preflight(profile))
     if gate["blockers"] and not force:
@@ -590,7 +593,8 @@ def run_launch(profile: str, overrides: dict | None = None,
     rdir.mkdir(parents=True, exist_ok=True)
     argv = _argv(p)
 
-    env_lines = "\n".join(f"export {k}={shlex.quote(v)}" for k, v in {**p.env, **network}.items())
+    # A later export wins, so a profile's own env leaves the run offline.
+    env_lines = "\n".join(f"export {k}={shlex.quote(v)}" for k, v in {**p.env, **model_gate.OFFLINE}.items())
     launch = f"""#!/usr/bin/env bash
 # Generated for run {run_id}. This file is the provenance of what actually ran.
 set -uo pipefail

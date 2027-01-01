@@ -1,5 +1,7 @@
-"""The download gate refuses what models.allow does not name."""
+"""Runs stay offline, and qwen-lab-fetch downloads what models.allow names and nothing else."""
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,6 +10,7 @@ from unittest import mock
 import model_gate
 
 REPO = "org/Model-1.0"
+HERE = Path(__file__).resolve().parent
 
 
 class Gate(unittest.TestCase):
@@ -22,38 +25,53 @@ class Gate(unittest.TestCase):
     def allow(self, text):
         (self.lab / "models.allow").write_text(text)
 
-    def test_missing_list_allows_no_download(self):
-        with self.assertRaises(PermissionError):
-            model_gate.gate("vllm", REPO, {}, self.lab)
+    def fetch(self, *arguments):
+        environment = {**os.environ, "QWEN_LAB_HOME": str(self.lab), "QWEN_LAB_LIB": str(HERE),
+                       "PYTHONDONTWRITEBYTECODE": "1"}
+        return subprocess.run([sys.executable, str(HERE / "qwen-lab-fetch"), *arguments],
+                              env=environment, capture_output=True, text=True, check=False)
 
-    def test_listed_repository_may_download(self):
+    def test_missing_or_empty_list_allows_none(self):
+        for text in (None, "", "# none yet\n"):
+            if text is not None:
+                self.allow(text)
+            with self.subTest(text=text), self.assertRaises(PermissionError):
+                model_gate.require_allowed(REPO, self.lab)
+
+    def test_list_allows_the_exact_name(self):
         self.allow(f"# mine\n{REPO}  # small\n")
-        self.assertEqual(model_gate.gate("vllm", REPO, {}, self.lab)["HF_HUB_OFFLINE"], "0")
-        with self.assertRaises(PermissionError):
-            model_gate.gate("vllm", REPO + "-other", {}, self.lab)
-
-    def test_cached_repository_runs_offline(self):
-        (self.lab / "hf/hub/models--org--Model-1.0/snapshots/abc").mkdir(parents=True)
-        self.assertEqual(model_gate.gate("vllm", REPO, {}, self.lab)["HF_HUB_OFFLINE"], "1")
-
-    def test_local_model_runs_offline(self):
-        self.assertEqual(model_gate.gate("vllm", str(self.lab), {}, self.lab), model_gate.OFFLINE)
-        self.assertEqual(model_gate.gate("llamacpp", "/m.gguf", {"ctx-size": 1}, self.lab), model_gate.OFFLINE)
-
-    def test_llama_download_options(self):
-        for key in ("hf-repo", "-hf", "hf_repo", "--hf-repo-draft", "--spec-draft-hf", "model-url", "-mu", "mmproj-url",
-                    "docker-repo", "embd-gemma-default", "fim-qwen-7b-spec"):
-            with self.subTest(key=key), self.assertRaises(PermissionError):
-                model_gate.gate("llamacpp", "/m.gguf", {key: REPO}, self.lab)
-        self.allow(REPO)
-        self.assertEqual(model_gate.gate("llamacpp", "/m.gguf", {"hf-repo": REPO + ":Q4_K_M"}, self.lab), {})
-        with self.assertRaises(PermissionError):
-            model_gate.gate("llamacpp", "/m.gguf", {"model-url": "https://example.org/m.gguf"}, self.lab)
+        model_gate.require_allowed(REPO, self.lab)
+        for other in (REPO + "-other", REPO.lower(), "other/Model-1.0"):
+            with self.subTest(other=other), self.assertRaises(PermissionError):
+                model_gate.require_allowed(other, self.lab)
 
     def test_malformed_list_is_refused(self):
         self.allow("https://huggingface.co/org/Model\n")
         with self.assertRaises(ValueError):
-            model_gate.gate("vllm", REPO, {}, self.lab)
+            model_gate.require_allowed(REPO, self.lab)
+
+    def test_local_means_a_path_or_a_cached_snapshot(self):
+        self.assertFalse(model_gate.is_local(REPO))
+        self.assertFalse(model_gate.is_local("/absent/m.gguf"))
+        self.assertTrue(model_gate.is_local(str(self.lab)))
+        (self.lab / "hf/hub/models--org--Model-1.0/snapshots/abc").mkdir(parents=True)
+        self.assertTrue(model_gate.is_local(REPO))
+
+    def test_what_the_switches_do_not_cover_is_named(self):
+        self.assertEqual(model_gate.past_offline(["llama-server", "--model", "/m.gguf", "--draft", "2"], {"A": "1"}), [])
+        for argv, env in ((["-dr", "x"], {}), (["--docker-repo=x"], {}), ([], {"LLAMA_ARG_DOCKER_REPO": "x"}),
+                          (["--tokenizer", "s3://bucket/x"], {}), (['{"model": "gs://bucket/x"}'], {})):
+            with self.subTest(argv=argv, env=env):
+                self.assertEqual(len(model_gate.past_offline(argv, env)), 1)
+
+    def test_fetch_refuses_and_allows(self):
+        refused = self.fetch(REPO, "--dry-run")
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("models.allow", refused.stderr)
+        self.allow(REPO)
+        allowed = self.fetch(REPO, "--dry-run", "--include", "*Q4.gguf")
+        self.assertEqual(allowed.returncode, 0, allowed.stderr)
+        self.assertTrue(allowed.stdout.endswith(f"hf download {REPO} --include *Q4.gguf\n"))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Download one model that models.allow names. Everything else in the lab runs offline."""
+import argparse
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.environ.get("QWEN_LAB_LIB", "/usr/lib/qwen-lab"))
+import model_gate  # noqa: E402
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("repository", help="a Hugging Face repository, org/name")
+    parser.add_argument("--include", action="append", default=[], metavar="PATTERN",
+                        help="download matching files alone, such as '*Q4_K_M.gguf'; may be repeated")
+    parser.add_argument("--revision", help="a branch, tag or commit")
+    parser.add_argument("--dry-run", action="store_true", help="print the command and download nothing")
+    options = parser.parse_args()
+    lab = Path(os.environ.get("QWEN_LAB_HOME", Path.home() / "ai" / "qwen-lab"))
+    try:
+        model_gate.require_allowed(options.repository, lab)
+    except (PermissionError, ValueError) as refusal:
+        sys.exit(f"qwen-lab-fetch: {refusal}")
+    command = [str(lab / ".venv" / "bin" / "hf"), "download", options.repository]
+    for pattern in options.include:
+        command += ["--include", pattern]
+    if options.revision:
+        command += ["--revision", options.revision]
+    if options.dry_run:
+        print(" ".join(command))
+        return
+    if not Path(command[0]).exists():
+        sys.exit("qwen-lab-fetch: no hf client in the lab; run qwen-lab-setup first")
+    os.execv(command[0], command)
+
+
+if __name__ == "__main__":
+    main()

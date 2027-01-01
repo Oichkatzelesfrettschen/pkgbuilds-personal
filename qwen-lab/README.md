@@ -235,12 +235,19 @@ list. Package checks validate the input structure without loading a model.
 
 ## Which models may be downloaded
 
-The package holds no model, and setup downloads none. `run_launch` reads
+The package holds no model, and setup downloads none. `run_launch` starts every
+server with the offline switches of the Hugging Face client, transformers and
+llama-server, so a run loads what is on this machine. `force` and a profile's
+own environment leave the switches in place. A model that is absent is refused
+before the launch.
+
+`qwen-lab-fetch ORG/NAME` is the one command that downloads. It reads
 `models.allow` in the lab directory, one Hugging Face repository per line.
-Setup writes it empty, which allows no download. A vLLM profile whose
-repository is neither listed nor in the local cache is refused, and a cached
-one runs offline. A llama.cpp option that names a download, such as
-`hf-repo`, `model-url` or a `-default` preset, is refused unless its
-repository is listed. `force` skips the memory checks and leaves this one in
-place. `qwen-lab-serve` takes a local file and lies outside the gate, as does
-a download started by hand.
+Setup writes the list empty, which allows none. `--include '*Q4_K_M.gguf'`
+limits a download to the files wanted, and `--dry-run` prints the command.
+
+The switches do not stop llama-server's `--docker-repo` or a cloud address such
+as `s3://`, so `run_launch` refuses a profile that holds either. This guards
+against a download by accident: a configuration file that a profile names is
+not read, and `qwen-lab-serve` starts llama-server on a local file outside
+`run_launch`.
