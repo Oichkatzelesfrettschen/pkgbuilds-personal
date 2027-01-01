@@ -1,7 +1,7 @@
 pkgbase = custom-disk-swap
 	pkgdesc = Swap policy: zswap in front of two disk swap files, reclaim balance and the systemd-oomd swap backstop
 	pkgver = 1.0.0
-	pkgrel = 1
+	pkgrel = 2
 	url = https://docs.kernel.org/admin-guide/mm/zswap.html
 	install = custom-disk-swap.install
 	arch = any
@@ -35,7 +35,7 @@ pkgbase = custom-disk-swap
 	sha256sums = 343ab01b5dbfee1c65e2a2fcfe9514bafe92261e523fb6005a34cf032d208cd3
 	sha256sums = 6e0577b21e88649fd49d652b776500e66fe1a820f6918cf13a5d3ddf1a6801a0
 	sha256sums = 245938e01a021994163bcb1e7ecec749fa9a064273a31ca2d0c51601fb801aad
-	sha256sums = 861048ce7c6fe7cc8ec3b7340b779ec93487eec076ef902aa03cbe7912c6a8ad
+	sha256sums = d77f3d1adf53f7faf5bca600607310afe5baac23454de928d2e14b5eced7dbf1
 	sha256sums = 5eee8f4286742ead0815dd44a352c2d4b9cc4b81645414420ecdb2210dc2b741
 	sha256sums = 6e6bc75ac264d8b444e99273527d26e863c9092b504f2cde6818924911ddeb34
 	sha256sums = 4c46b16a313e671a129a273ea7138be81ceee2f25c4a5b6fdc14f3e7fd0a1878

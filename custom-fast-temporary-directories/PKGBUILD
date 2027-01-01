@@ -1,8 +1,8 @@
 # Maintainer: Oichkatzelesfrettschen <151315375+Oichkatzelesfrettschen@users.noreply.github.com>
 pkgname=custom-fast-temporary-directories
 pkgver=2.0.0
-pkgrel=1
-pkgdesc="Root-backed /tmp and /var/tmp binds with the fast partition kept for swap and cache homes"
+pkgrel=2
+pkgdesc="Root-backed /tmp and /var/tmp binds with the fast partition kept for swap"
 arch=('any')
 url="https://github.com/oaich/custom-fast-temporary-directories"
 license=('GPL-3.0-only')
@@ -27,13 +27,13 @@ source=(
   'test-unit-graph.sh'
   'test-verifier.sh'
 )
-sha256sums=('b65f0505c22e75a1d9aee4555e06fe1c3d30b5a31c25880f4df00a754d9e1103'
+sha256sums=('2323710aa27659658ed48df904fd8ba5ef84fa9ca71eb7877cd7431d15a7a5c3'
             '5dea4ab677c0727f4e69364aa8ba61a1187ca2e5bc17a24e880a9534ae28396d'
             '71811653fc51720d8b849ffe77decaddc9f0e5e0a88a082bb368e3e409a3b3bd'
             'e9f6c85d20b12d43110ab019667cd7bf5889f644e1a60cf111287b0f6d23fd27'
-            '0db5bc541f536cec85c4e6179d507ed490903051bc956ffbbcb68e98cdd8a09e'
+            '64510c13c3024ffaf7e22410439822cb8062f28580d26b84d79c8aebb4646385'
             '077d3ada3dbf9d4e9b61c918c889db2b351cdd9f27da00a7f9a7d05c9a4b12b8'
-            'e272400a24c86b8ad3e4e1b42814f64f306a6763731f4d7c24d24382ffc9b6e9'
+            'bf293c20747e740936dca20460d6a8de141c5472cd9d6cf2668a428e26c4ff4b'
             '80f20eabc1d968e92aa82811538113e9cbbd611b4b7f2dda7a5bd70e98ff5303'
             'a57f28c39e26b25a203fd86255de9359445db042123fe24c6a1dcf864937bb4d')
 install='custom-fast-temporary-directories.install'

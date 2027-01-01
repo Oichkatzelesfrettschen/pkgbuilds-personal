@@ -54,7 +54,7 @@ has_option() {
   [[ ,$2, == *,$1,* ]]
 }
 
-# The fast partition stays mounted for the swap file and the cache homes.
+# The fast partition stays mounted for the swap file.
 probe_equal '/srv/fasttmp UUID' "${expected_uuid}" \
   findmnt -no UUID -T /srv/fasttmp
 

@@ -204,6 +204,9 @@ window, not before.
 - **Caches move to a persistent `/srv/fasttmp/cache`**, since /tmp is wiped at boot.
   These are the paru clone dir, makepkg SRCDEST (owned by eirikr-makepkg-source-cache),
   ccache at max_size 12G, the cargo registry and pip.
+  Withdrawn by the owner on 2026-12-31: these caches and SRCDEST stay on the main disk. None of
+  the four had been moved; they would take up to about 18 GB from the fast partition, and in a test
+  with a link to an absent directory a compile through ccache failed (measured that day).
 - **The uv cache stays on the root filesystem** (owner, 2026-12-04 UTC). uv hardlinks its
   cache files into each virtual environment, and a cache on another filesystem turns every
   hardlink into a full copy.
@@ -236,8 +239,12 @@ window, not before.
   worn disk; the falsifier in the package README names the reading that returns the question to
   the owner.
 - The 16 GiB spill swap file on the MX500 (owner, 2026-11-29) is unchanged.
+- Changed by the owner on 2026-12-31: `/tmp` and `/var/tmp` stay on the fast partition beside swap
+  (custom-fast-temporary-directories 1.1.0 stays installed), and no cache home moves there.
 
 ## Cache and build-tree homes
+
+The table is the record of the 2026-11-29 layout. Since 2026-12-31 the compiler caches stay on `/` (owner).
 
 | Home | Device | Free | Write endurance position | Fit |
 |------|--------|------|--------------------------|-----|
@@ -245,7 +252,8 @@ window, not before.
 | /tmp, /var/tmp (980 p5) | 980 TLC, PCIe 4 | 25.1 GB (67 GB after S2) | 7% worn | build trees and other volatile, write-heavy work |
 | /srv/data | MX500 TLC, SATA | 109.2 GB | wear not captured | compiler caches (ccache, sccache), package build output, Docker/BuildKit state, model files: large, mostly read after warm-up |
 
-Recommendation: move compiler caches and package build directories from the
+Recommendation of 2026-11-29, superseded for the compiler caches by the
+ruling above: move compiler caches and package build directories from the
 root to /srv/data, and point large build trees at /tmp on the 980 (after S2)
 or /srv/data when they exceed it. Justification: the root wrote about 567 GB a
 day in the SYSTEM.md M6 sample, and QLC endurance and sustained-write speed are
