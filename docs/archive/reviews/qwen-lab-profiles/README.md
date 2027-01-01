@@ -1,0 +1,33 @@
+# Review record: qwen-lab profiles at the setup glob
+
+Pull request 13. The change is at the highest review tier by its size (over 300 lines, most of them the 17 profiles).
+
+## Readers
+
+| Pass | Reader | Head | Verdict |
+|---|---|---|---|
+| Takeover check | the acting session | `f12326d` | fix first |
+| First | agy, `gemini-4-neon-high` | `bdb01c1` | proceed, three low findings |
+| Second | opencode, `deepseek-v4.1-flash` | `2c5880f` | proceed, no finding |
+| Second | Andorra Code, `qwen4-35b` | `2c5880f` | proceed, four findings |
+| Second | vibe, Mistral 5 Flash | `2c5880f` | no report: stopped at its time limit |
+
+## Findings and dispositions
+
+| Id | Finding | Disposition |
+|---|---|---|
+| S1 | 14 profiles moved from 127.0.0.1 to `localhost`, while the benchmark and quality clients connect to 127.0.0.1 and `localhost` can resolve to ::1 first | Fixed in `08eb6ba` |
+| N1 | An unmatched glob could equal a one-element list with a nested name under `--nocheck` | Boundary: the list is 17 flat names, and `check()` refuses a nested one. Andorra F3 repeats it |
+| N2 | A model that is no string raised `AttributeError` | Fixed in `2c5880f` |
+| N3 | Overrides passed to `run_launch` are not expanded for `~/` | Boundary: unchanged from the installed version |
+| N4 | The README said that every server profile binds 127.0.0.1; the three vLLM profiles name no host | Fixed in `2c5880f` |
+| A1 | `args` that is no table raised `AttributeError` | Fixed in the commit that adds this record |
+| A2 | Only `model` and `mmproj` with a leading `~/` are expanded | Boundary: the README names these two |
+| A4 | The panel differs from the installed one, so the README's identity claim could not be checked | Refuted: the README names the archive of PKGBUILDS at `e448600`, and the sha256 of its `index.html` equals the one here. The installed 1.5.0-1 is older; the newer panel waits while a model loads |
+| A5 | Three descriptions differ, in the profiles C-128k, D and S-63 | Refuted: a comparison of the parsed files with the installed 1.5.0-1 finds two, F and P |
+
+## Validation
+
+`makepkg --nodeps --cleanbuild` on a separate Arch-based host builds the package with 17 profiles directly under `profiles/`. The
+loader accepts the 17 profiles and refuses nine bad names and two malformed profiles. Hosted CI: not run, the account starts
+no job.

@@ -218,6 +218,8 @@ def _load_profile(name):
     if raw["model"].startswith("~/"):
         raw["model"] = os.path.expanduser(raw["model"])
     args = raw.get("args", {})
+    if not isinstance(args, dict):
+        raise ValueError(f"profile {name}: args is no table")
     if isinstance(args.get("mmproj"), str) and args["mmproj"].startswith("~/"):
         args["mmproj"] = os.path.expanduser(args["mmproj"])
     return Profile(
