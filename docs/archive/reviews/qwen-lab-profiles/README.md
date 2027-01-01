@@ -11,6 +11,7 @@ Pull request 13. The change is at the highest review tier by its size (over 300 
 | Second | opencode, `deepseek-v4.1-flash` | `2c5880f` | proceed, no finding |
 | Second | Andorra Code, `qwen4-35b` | `2c5880f` | proceed, four findings |
 | Second | vibe, Mistral 5 Flash | `2c5880f` | no report: stopped at its time limit |
+| In its place | opencode, `nemotron-3.5-lightning-free` | `177fd63` | fix first, one finding, refuted |
 
 ## Findings and dispositions
 
@@ -21,10 +22,11 @@ Pull request 13. The change is at the highest review tier by its size (over 300 
 | N2 | A model that is no string raised `AttributeError` | Fixed in `2c5880f` |
 | N3 | Overrides passed to `run_launch` are not expanded for `~/` | Boundary: unchanged from the installed version |
 | N4 | The README said that every server profile binds 127.0.0.1; the three vLLM profiles name no host | Fixed in `2c5880f` |
-| A1 | `args` that is no table raised `AttributeError` | Fixed in the commit that adds this record |
+| A1 | `args` that is no table raised `AttributeError` | Fixed in `177fd63` |
 | A2 | Only `model` and `mmproj` with a leading `~/` are expanded | Boundary: the README names these two |
 | A4 | The panel differs from the installed one, so the README's identity claim could not be checked | Refuted: the README names the archive of PKGBUILDS at `e448600`, and the sha256 of its `index.html` equals the one here. The installed 1.5.0-1 is older; the newer panel waits while a model loads |
 | A5 | Three descriptions differ, in the profiles C-128k, D and S-63 | Refuted: a comparison of the parsed files with the installed 1.5.0-1 finds two, F and P |
+| L1 | Setup finds no profile, since they lie in `profiles/profiles/` | Refuted: that is the installed 1.5.0-1, the fault this change repairs. The archive built from `177fd63` lists 17 profiles directly under `profiles/` |
 
 ## Validation
 
